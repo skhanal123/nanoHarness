@@ -11,6 +11,12 @@
   "author": "",
   "license": "ISC",
   "type": "module",
+  "files": [
+    "bin",
+    "src",
+    ".env.example",
+    "package.json"
+  ],
   "dependencies": {
     "@anthropic-ai/sdk": "^0.131.0",
     "dotenv": "^18.0.5",

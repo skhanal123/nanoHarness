@@ -1,14 +1,13 @@
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { loadEnv } from "./config/env.ts";
 import { getProvider, providerIds } from "./providers/index.ts";
 import type { AssistantMessage, Message, Provider } from "./types.ts";
-import { config } from "dotenv";
 import { tools } from "./tools/index.ts";
 import { runAgent, AgentEvent } from "./agent/loop.ts";
 
-// load the .env next to the code, so nhr (nanoHarness) works from any folder
-config({ path: fileURLToPath(new URL("../.env", import.meta.url)), quiet: true });
+// Shell/CI env wins; optional user file and cwd `.env` fill gaps (see plan Phase B).
+loadEnv();
 
 const pkgVersion = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version as string;
 

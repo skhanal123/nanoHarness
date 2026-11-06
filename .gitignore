@@ -6,8 +6,7 @@ node_modules/
 .env.*
 !.env.example
 
-# Legacy / local CLI config (rename as product evolves)
-.mypi
+# Local CLI config (see plan: user-level env path in Phase B)
 .nanoharness
 
 # Build output

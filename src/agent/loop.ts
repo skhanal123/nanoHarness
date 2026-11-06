@@ -37,7 +37,7 @@ export async function runAgent(opts: AgentOptions): Promise<void> {
             if(event.type==="text_delta") onEvent({type:"text", delta:event.delta})
             else assistant = event.message
         }
-        if(!assistant) throw new Error('assistant khali h ')
+        if (!assistant) throw new Error("nhr: model returned no assistant message");
         push(assistant);
         onEvent({type:"turn_end",message:assistant})
 
@@ -51,7 +51,7 @@ export async function runAgent(opts: AgentOptions): Promise<void> {
 
             try {
                 const tool=tools.find((t)=>t.name===call.name);
-                if(!tool) throw new Error(`unknown tool name ${tool}`)
+                if (!tool) throw new Error(`unknown tool name: ${call.name}`);
                 result = await tool.execute(call.arguments)
             } catch (e) {
                 result=`Error ${e instanceof Error?e.message:String(e)}`
@@ -61,5 +61,5 @@ export async function runAgent(opts: AgentOptions): Promise<void> {
             push({role:"toolResult",toolCallId:call.id,toolName:call.name, content:result, isError})
         }
   }
-  throw new Error(`stopped after ${maxTurns} khtm`)
+  throw new Error(`nhr: stopped after ${maxTurns} turns without finishing`);
 }

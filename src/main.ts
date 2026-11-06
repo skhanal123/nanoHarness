@@ -1,7 +1,8 @@
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { getProvider } from "./providers/index.ts";
-import type {AssistantMessage, Message, Tool } from "./types.ts";
+import { getProvider, providerIds } from "./providers/index.ts";
+import type { AssistantMessage, Message, Provider } from "./types.ts";
 import { config } from "dotenv";
 import { tools } from "./tools/index.ts";
 import { runAgent, AgentEvent } from "./agent/loop.ts";
@@ -9,93 +10,95 @@ import { runAgent, AgentEvent } from "./agent/loop.ts";
 // load the .env next to the code, so nhr (nanoHarness) works from any folder
 config({ path: fileURLToPath(new URL("../.env", import.meta.url)), quiet: true });
 
-const {values} = parseArgs({
-    options:{
-        prompt: {type:"string", short:"p"},
-        provider:{type:"string", default:"deepseek"},
-        model:{type:"string"}
+const pkgVersion = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version as string;
+
+function printHelp(): void {
+  const names = providerIds().join(", ");
+  console.log(`nanoHarness — terminal agent CLI
+
+Usage:
+  nhr -p "your prompt" [--provider <name>] [--model <model>]
+
+Options:
+  -p, --prompt     User prompt (required unless --help or --version)
+  --provider       Model provider (default: deepseek). One of: ${names}
+  --model          Override the provider default model
+  -h, --help       Show this message
+  --version        Print version number
+
+Examples:
+  nhr -p "list files in src"
+  nhr -p "summarize README.md" --provider anthropic
+`);
+}
+
+const { values } = parseArgs({
+  args: process.argv.slice(2),
+  options: {
+    help: { type: "boolean", short: "h" },
+    version: { type: "boolean" },
+    prompt: { type: "string", short: "p" },
+    provider: { type: "string", default: "deepseek" },
+    model: { type: "string" },
+  },
+  allowPositionals: false,
+  strict: true,
+});
+
+if (values.help) {
+  printHelp();
+  process.exit(0);
+}
+
+if (values.version) {
+  console.log(pkgVersion);
+  process.exit(0);
+}
+
+if (!values.prompt) {
+  console.error(`nhr: missing prompt. Example: nhr -p "your task here" [--provider deepseek]
+Run nhr --help for options.`);
+  process.exit(1);
+}
+
+let provider: Provider;
+try {
+  provider = getProvider(values.provider);
+} catch (e) {
+  console.error(`nhr: ${e instanceof Error ? e.message : String(e)}
+Run nhr --help for valid --provider values.`);
+  process.exit(1);
+}
+
+const model = values.model ?? provider.defaultModel;
+const messages: Message[] = [{ role: "user", content: values.prompt }];
+
+await runAgent({
+  provider,
+  model,
+  tools,
+  messages,
+  onEvent: (event: AgentEvent) => {
+    if (event.type === "text") process.stdout.write(event.delta);
+    else if (event.type === "tool_start") console.log(`\n -> ${event.call.name} ${JSON.stringify(event.call.arguments)}`);
+    else if (event.type === "tool_end") {
+      const lines = event.result.split("\n").length;
+      console.log(`\n ${event.isError ? event.result : lines}`);
+    } else if (event.type === "turn_end") {
+      const { usage, stopReason } = event.message;
+      console.log(`\n\n  ${provider.name} ... ${model} ... ${usage.input} ... ${usage.output} ... ${stopReason}`);
     }
-})
-
-if(!values.prompt){
-    console.error(`no prompt sirr, nhr -p "prompt" --provider anthropic OR groq OR openai`);
-    process.exit(1);
-}
-
-const provider = getProvider(values.provider);
-const model= values.model ?? provider.defaultModel;
-const messages:Message[]=[{role:"user", content:values.prompt}]
-
-await runAgent({provider,
-   model, 
-   tools, 
-   messages, 
-   onEvent: (event: AgentEvent) => {
-  if (event.type === "text") process.stdout.write(event.delta)
-  else if (event.type === "tool_start") console.log(`\n -> ${event.call.name} ${JSON.stringify(event.call.arguments)}`)
-  else if (event.type ==="tool_end") {
-  const lines = event.result.split("\n").length;
-  console.log(`\n ${event.isError ? event.result: lines}`)
-  }
-else if (event.type === "turn_end") {
-  const {usage, stopReason}= event.message;
-  console.log(`\n\n  ${provider.name} ... ${model} ... ${usage.input} ... ${usage.output} ... ${stopReason}`)
-}
-}})
+  },
+});
 
 async function callModel1(): Promise<AssistantMessage> {
-  for await(const event of provider.stream({messages,model, tools})){
-    if(event.type==="text_delta") process.stdout.write(event.delta);
+  for await (const event of provider.stream({ messages, model, tools })) {
+    if (event.type === "text_delta") process.stdout.write(event.delta);
     else {
-        const {usage, stopReason}= event.message;
-        console.log(`\n\n  ${provider.name} ... ${model} ... ${usage.input} ... ${usage.output} ... ${stopReason}`)
-        return event.message;
+      const { usage, stopReason } = event.message;
+      console.log(`\n\n  ${provider.name} ... ${model} ... ${usage.input} ... ${usage.output} ... ${stopReason}`);
+      return event.message;
     }
   }
   throw new Error("stream ended without a final message");
 }
-
-
-
-// const first = await callModel();
-
-// messages.push(first);
-
-// if (first.stopReason === "toolUse") {
-//   for (const block of first.content){
-//     if (block.type !== "toolCall") continue;
-//     console.log(`-> ${block.name} ${JSON.stringify(block.arguments)}`);
-//     const result = await readTool.execute(block.arguments);
-
-//     messages.push({role: "toolResult", toolCallId: block.id, toolName: block.name, content: result, isError: false});
-//   }
-//   messages.push(await callModel());
-// }
-
-// for await(const event of provider.stream({messages,model})){
-//     if(event.type==="text_delta") process.stdout.write(event.delta);
-//     else {
-//         const {usage, stopReason}= event.message;
-//         console.log(`\n\n  ${provider.name} ... ${model} ... ${usage.input} ... ${usage.output} ... ${stopReason}`)
-//     }
-// }
-
-// const client = new Anthropic();
-
-// const stream = client.messages.stream({
-//   max_tokens: 1024,
-//   messages: [{ content: values.prompt, role: "user" }],
-//   model: values.model
-// });
-
-// for await ( const event of stream){
-//     if(event.type==="content_block_delta" && event.delta.type==="text_delta"){
-//         process.stdout.write(event.delta.text);
-//     }
-// }
-
-// const final= await stream.finalMessage();
-// console.log(final);
-// console.log(final.usage.input_tokens)
-// console.log(final.usage.output_tokens)
-// console.log(final.stop_reason)

@@ -3,6 +3,11 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
+/** Human-readable path for docs/help; matches the file `loadEnv()` reads first on this OS. */
+export function userEnvFileHint(): string {
+  return process.platform === "win32" ? "%USERPROFILE%\\.nanoharness.env" : "~/.config/nanoharness/env";
+}
+
 /**
  * Load optional file-based variables without overriding existing `process.env`
  * (e.g. variables set in the shell or by CI take precedence).

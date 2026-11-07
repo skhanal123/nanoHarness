@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { loadEnv } from "./config/env.ts";
+import { loadEnv, userEnvFileHint } from "./config/env.ts";
+import { redactForLogs } from "./config/redact.ts";
 import { getProvider, providerIds } from "./providers/index.ts";
 import type { AssistantMessage, Message, Provider } from "./types.ts";
 import { tools } from "./tools/index.ts";
@@ -24,6 +25,11 @@ Options:
   --model          Override the provider default model
   -h, --help       Show this message
   --version        Print version number
+
+Environment:
+  Precedence: shell/CI (highest), then optional user file (${userEnvFileHint()}),
+  then ./.env in the current working directory. User file is optional so you do not
+  need to export keys in every new terminal. Variable names: see .env.example.
 
 Examples:
   nhr -p "list files in src"
@@ -79,10 +85,11 @@ await runAgent({
   messages,
   onEvent: (event: AgentEvent) => {
     if (event.type === "text") process.stdout.write(event.delta);
-    else if (event.type === "tool_start") console.log(`\n -> ${event.call.name} ${JSON.stringify(event.call.arguments)}`);
+    else if (event.type === "tool_start")
+      console.log(`\n -> ${event.call.name} ${redactForLogs(JSON.stringify(event.call.arguments))}`);
     else if (event.type === "tool_end") {
       const lines = event.result.split("\n").length;
-      console.log(`\n ${event.isError ? event.result : lines}`);
+      console.log(`\n ${event.isError ? redactForLogs(event.result) : lines}`);
     } else if (event.type === "turn_end") {
       const { usage, stopReason } = event.message;
       console.log(`\n\n  ${provider.name} ... ${model} ... ${usage.input} ... ${usage.output} ... ${stopReason}`);

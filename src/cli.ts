@@ -9,11 +9,11 @@ const { engines } = JSON.parse(
 );
 const requiredNode = engines?.node ?? ">=20";
 
-function nodeMajor(version) {
+function nodeMajor(version: string): number {
   return parseInt(version.split(".")[0], 10);
 }
 
-function minMajorFromRange(range) {
+function minMajorFromRange(range: string): number | null {
   const m = /^>=\s*(\d+)/.exec(String(range).trim());
   return m ? parseInt(m[1], 10) : null;
 }
@@ -28,7 +28,4 @@ if (minMajor !== null && major < minMajor) {
   process.exit(1);
 }
 
-import { register } from "tsx/esm/api";
-
-register();
-await import("../src/main.ts");
+await import("./main.ts");

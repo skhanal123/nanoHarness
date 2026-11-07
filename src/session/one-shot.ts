@@ -1,0 +1,23 @@
+import type { AgentEvent } from "../agent/loop.ts";
+import { runAgent } from "../agent/loop.ts";
+import type { Message, Provider, Tool } from "../types.ts";
+
+export type OneShotOptions = {
+  provider: Provider;
+  model: string;
+  tools: Tool[];
+  prompt: string;
+  onEvent: (event: AgentEvent) => void;
+};
+
+/** Single-turn `nhr -p "…"` — unchanged contract for scripts, CI, and README examples. */
+export async function runOneShot(opts: OneShotOptions): Promise<void> {
+  const messages: Message[] = [{ role: "user", content: opts.prompt }];
+  await runAgent({
+    provider: opts.provider,
+    model: opts.model,
+    tools: opts.tools,
+    messages,
+    onEvent: opts.onEvent,
+  });
+}

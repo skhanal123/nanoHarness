@@ -2,10 +2,10 @@ import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { loadEnv, userEnvFileHint } from "./config/env.ts";
 import { getProvider, providerIds } from "./providers/index.ts";
-import type { Message, Provider } from "./types.ts";
+import type { Provider } from "./types.ts";
 import { tools } from "./tools/index.ts";
-import { runAgent } from "./agent/loop.ts";
 import { createAgentEventHandler } from "./session/events.ts";
+import { runOneShot } from "./session/one-shot.ts";
 import { runRepl } from "./session/repl.ts";
 
 // Shell/CI env wins; optional user file and cwd `.env` fill gaps (see plan Phase B).
@@ -84,17 +84,17 @@ Run nhr --help for valid --provider values.`);
 const model = values.model ?? provider.defaultModel;
 const onEvent = createAgentEventHandler(provider, model);
 
-if (!values.prompt) {
-  await runRepl({ provider, model, tools, onEvent });
+const sessionOpts = { provider, model, tools, onEvent };
+
+if (values.prompt) {
+  try {
+    await runOneShot({ ...sessionOpts, prompt: values.prompt });
+  } catch (e) {
+    console.error(`nhr: ${e instanceof Error ? e.message : String(e)}`);
+    process.exit(1);
+  }
   process.exit(0);
 }
 
-const messages: Message[] = [{ role: "user", content: values.prompt }];
-
-await runAgent({
-  provider,
-  model,
-  tools,
-  messages,
-  onEvent,
-});
+await runRepl(sessionOpts);
+process.exit(0);

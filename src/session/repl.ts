@@ -1,0 +1,70 @@
+import * as readline from "node:readline/promises";
+import { stdin as input, stdout as output } from "node:process";
+import type { AgentEvent } from "../agent/loop.ts";
+import { runAgent } from "../agent/loop.ts";
+import type { Message, Provider, Tool } from "../types.ts";
+
+export type ReplOptions = {
+  provider: Provider;
+  model: string;
+  tools: Tool[];
+  onEvent: (event: AgentEvent) => void;
+};
+
+function replHelp(): void {
+  console.log(`Commands:
+  /help   Show this message
+  /clear  Reset in-session conversation context
+  /exit   Quit (Ctrl+D also exits)
+`);
+}
+
+export async function runRepl(opts: ReplOptions): Promise<void> {
+  const messages: Message[] = [];
+  const rl = readline.createInterface({ input, output, terminal: true });
+
+  console.log(
+    `nanoHarness interactive (${opts.provider.name}, ${opts.model}). /help for commands, /exit or Ctrl+D to quit.\n`,
+  );
+
+  try {
+    for (;;) {
+      let line: string;
+      try {
+        line = await rl.question("> ");
+      } catch {
+        break;
+      }
+
+      const trimmed = line.trim();
+      if (trimmed === "") continue;
+
+      switch (trimmed) {
+        case "/exit":
+        case "/quit":
+          return;
+        case "/clear":
+          messages.length = 0;
+          console.log("Context cleared.\n");
+          continue;
+        case "/help":
+          replHelp();
+          continue;
+        default:
+          break;
+      }
+
+      messages.push({ role: "user", content: trimmed });
+      try {
+        await runAgent({ ...opts, messages, onEvent: opts.onEvent });
+      } catch (e) {
+        console.error(
+          `\nnhr: ${e instanceof Error ? e.message : String(e)}\n`,
+        );
+      }
+      console.log("");
+    }
+  } finally {
+    rl.close();
+  }
+}

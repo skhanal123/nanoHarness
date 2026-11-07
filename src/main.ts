@@ -1,26 +1,30 @@
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { loadEnv, userEnvFileHint } from "./config/env.ts";
-import { redactForLogs } from "./config/redact.ts";
 import { getProvider, providerIds } from "./providers/index.ts";
-import type { AssistantMessage, Message, Provider } from "./types.ts";
+import type { Message, Provider } from "./types.ts";
 import { tools } from "./tools/index.ts";
-import { runAgent, AgentEvent } from "./agent/loop.ts";
+import { runAgent } from "./agent/loop.ts";
+import { createAgentEventHandler } from "./session/events.ts";
+import { runRepl } from "./session/repl.ts";
 
 // Shell/CI env wins; optional user file and cwd `.env` fill gaps (see plan Phase B).
 loadEnv();
 
-const pkgVersion = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version as string;
+const pkgVersion = JSON.parse(
+  readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+).version as string;
 
 function printHelp(): void {
   const names = providerIds().join(", ");
   console.log(`nanoHarness — terminal agent CLI
 
 Usage:
+  nhr                          Interactive session (TTY stdin)
   nhr -p "your prompt" [--provider <name>] [--model <model>]
 
 Options:
-  -p, --prompt     User prompt (required unless --help or --version)
+  -p, --prompt     User prompt (one-shot mode; omit for interactive REPL)
   --provider       Model provider (default: deepseek). One of: ${names}
   --model          Override the provider default model
   -h, --help       Show this message
@@ -32,6 +36,7 @@ Environment:
   need to export keys in every new terminal. Variable names: see .env.example.
 
 Examples:
+  nhr
   nhr -p "list files in src"
   nhr -p "summarize README.md" --provider anthropic
 `);
@@ -60,8 +65,9 @@ if (values.version) {
   process.exit(0);
 }
 
-if (!values.prompt) {
-  console.error(`nhr: missing prompt. Example: nhr -p "your task here" [--provider deepseek]
+if (!values.prompt && !process.stdin.isTTY) {
+  console.error(`nhr: no prompt and stdin is not interactive. Use: nhr -p "your task"
+Or run nhr in a terminal without piping stdin for an interactive session.
 Run nhr --help for options.`);
   process.exit(1);
 }
@@ -76,6 +82,13 @@ Run nhr --help for valid --provider values.`);
 }
 
 const model = values.model ?? provider.defaultModel;
+const onEvent = createAgentEventHandler(provider, model);
+
+if (!values.prompt) {
+  await runRepl({ provider, model, tools, onEvent });
+  process.exit(0);
+}
+
 const messages: Message[] = [{ role: "user", content: values.prompt }];
 
 await runAgent({
@@ -83,28 +96,5 @@ await runAgent({
   model,
   tools,
   messages,
-  onEvent: (event: AgentEvent) => {
-    if (event.type === "text") process.stdout.write(event.delta);
-    else if (event.type === "tool_start")
-      console.log(`\n -> ${event.call.name} ${redactForLogs(JSON.stringify(event.call.arguments))}`);
-    else if (event.type === "tool_end") {
-      const lines = event.result.split("\n").length;
-      console.log(`\n ${event.isError ? redactForLogs(event.result) : lines}`);
-    } else if (event.type === "turn_end") {
-      const { usage, stopReason } = event.message;
-      console.log(`\n\n  ${provider.name} ... ${model} ... ${usage.input} ... ${usage.output} ... ${stopReason}`);
-    }
-  },
+  onEvent,
 });
-
-async function callModel1(): Promise<AssistantMessage> {
-  for await (const event of provider.stream({ messages, model, tools })) {
-    if (event.type === "text_delta") process.stdout.write(event.delta);
-    else {
-      const { usage, stopReason } = event.message;
-      console.log(`\n\n  ${provider.name} ... ${model} ... ${usage.input} ... ${usage.output} ... ${stopReason}`);
-      return event.message;
-    }
-  }
-  throw new Error("stream ended without a final message");
-}

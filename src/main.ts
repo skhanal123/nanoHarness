@@ -4,7 +4,7 @@ import { loadEnv, userEnvFileHint } from "./config/env.ts";
 import { getProvider, providerIds } from "./providers/index.ts";
 import type { Provider } from "./types.ts";
 import { tools } from "./tools/index.ts";
-import { createAgentEventHandler } from "./session/events.ts";
+import { createAgentRenderer } from "./ui/renderer.ts";
 import { runOneShot } from "./session/one-shot.ts";
 import { runRepl } from "./session/repl.ts";
 
@@ -82,9 +82,14 @@ Run nhr --help for valid --provider values.`);
 }
 
 const model = values.model ?? provider.defaultModel;
-const onEvent = createAgentEventHandler(provider, model);
+const mode = values.prompt ? ("one-shot" as const) : ("repl" as const);
+const renderer = createAgentRenderer({
+  provider,
+  model,
+  mode,
+});
 
-const sessionOpts = { provider, model, tools, onEvent };
+const sessionOpts = { provider, model, tools, onEvent: renderer.onEvent, renderer };
 
 if (values.prompt) {
   try {

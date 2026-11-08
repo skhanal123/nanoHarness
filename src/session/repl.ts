@@ -1,14 +1,15 @@
 import * as readline from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
-import type { AgentEvent } from "../agent/loop.ts";
 import { runAgent } from "../agent/loop.ts";
+import type { AgentRenderer } from "../ui/renderer.ts";
 import type { Message, Provider, Tool } from "../types.ts";
 
 export type ReplOptions = {
   provider: Provider;
   model: string;
   tools: Tool[];
-  onEvent: (event: AgentEvent) => void;
+  onEvent: AgentRenderer["onEvent"];
+  renderer: AgentRenderer;
 };
 
 function replHelp(): void {
@@ -31,7 +32,7 @@ export async function runRepl(opts: ReplOptions): Promise<void> {
     for (;;) {
       let line: string;
       try {
-        line = await rl.question("> ");
+        line = await rl.question(opts.renderer.userQuestionPrompt());
       } catch {
         break;
       }

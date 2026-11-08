@@ -5,6 +5,7 @@ import { getProvider, providerIds } from "./providers/index.ts";
 import type { Provider } from "./types.ts";
 import { tools } from "./tools/index.ts";
 import { createAgentRenderer } from "./ui/renderer.ts";
+import { shouldUseColor } from "./ui/theme.ts";
 import { runOneShot } from "./session/one-shot.ts";
 import { runRepl } from "./session/repl.ts";
 
@@ -27,6 +28,7 @@ Options:
   -p, --prompt     User prompt (one-shot mode; omit for interactive REPL)
   --provider       Model provider (default: deepseek). One of: ${names}
   --model          Override the provider default model
+  --no-color       Plain output (no ANSI styling)
   -h, --help       Show this message
   --version        Print version number
 
@@ -34,6 +36,8 @@ Environment:
   Precedence: shell/CI (highest), then optional user file (${userEnvFileHint()}),
   then ./.env in the current working directory. User file is optional so you do not
   need to export keys in every new terminal. Variable names: see .env.example.
+  Colors: disabled when NO_COLOR is set or with --no-color; FORCE_COLOR can enable
+  ANSI when stdout is not a TTY.
 
 Examples:
   nhr
@@ -50,6 +54,7 @@ const { values } = parseArgs({
     prompt: { type: "string", short: "p" },
     provider: { type: "string", default: "deepseek" },
     model: { type: "string" },
+    "no-color": { type: "boolean", default: false },
   },
   allowPositionals: false,
   strict: true,
@@ -83,10 +88,14 @@ Run nhr --help for valid --provider values.`);
 
 const model = values.model ?? provider.defaultModel;
 const mode = values.prompt ? ("one-shot" as const) : ("repl" as const);
+const useColor = shouldUseColor({
+  forcePlain: Boolean(values["no-color"]),
+});
 const renderer = createAgentRenderer({
   provider,
   model,
   mode,
+  useColor,
 });
 
 const sessionOpts = { provider, model, tools, onEvent: renderer.onEvent, renderer };

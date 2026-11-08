@@ -32,6 +32,10 @@ Options:
   -h, --help       Show this message
   --version        Print version number
 
+Interactive session:
+  Run nhr in a terminal (TTY stdin) for multi-turn chat; use -p for one-shot scripts/CI.
+  Commands: /help, /clear (reset context), /exit or /quit; Ctrl+D also exits.
+
 Environment:
   Precedence: shell/CI (highest), then optional user file (${userEnvFileHint()}),
   then ./.env in the current working directory. User file is optional so you do not

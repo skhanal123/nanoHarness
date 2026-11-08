@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Smoke tests for US-F2: one-shot `nhr -p` routing and exit codes (no live model call).
+ * Smoke tests for US-F2 (one-shot `nhr -p`) and US-F5 (non-TTY without -p fails fast).
  */
 import { spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";
@@ -29,6 +29,8 @@ assert(version.stdout.trim() === "1.0.0", "--version prints package version");
 const help = run(["--help"]);
 assert(help.status === 0, "--help exits 0");
 assert(help.stdout.includes('nhr -p "'), "help documents one-shot -p");
+assert(help.stdout.includes("/exit"), "help documents interactive exit controls");
+assert(help.stdout.includes("/clear"), "help documents /clear");
 
 const noPromptPipe = run([], "");
 assert(noPromptPipe.status === 1, "piped stdin without -p exits 1");

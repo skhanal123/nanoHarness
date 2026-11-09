@@ -8,7 +8,12 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const cli = join(root, "dist/cli.js");
 const profilesModule = pathToFileURL(join(root, "dist/tools/profiles.js")).href;
 
-const { toolsForProfile, PROFILE_NAMES } = await import(profilesModule);
+const {
+  toolsForProfile,
+  PROFILE_NAMES,
+  DEFAULT_TOOL_PROFILE,
+  withoutBash,
+} = await import(profilesModule);
 
 const failures = [];
 
@@ -31,6 +36,11 @@ assert(workspace.has("write") && !workspace.has("bash"), "workspace has writes, 
 const full = new Set(toolsForProfile("full").map((t) => t.name));
 assert(full.has("bash"), "full profile includes bash");
 
+assert(DEFAULT_TOOL_PROFILE === "workspace", "default profile is workspace (US-G02)");
+
+const fullNoBash = new Set(withoutBash(toolsForProfile("full")).map((t) => t.name));
+assert(!fullNoBash.has("bash") && fullNoBash.has("write"), "--no-bash strips bash from full (US-G03)");
+
 function run(args) {
   return spawnSync(process.execPath, [cli, ...args], {
     encoding: "utf8",
@@ -41,6 +51,8 @@ function run(args) {
 const help = run(["--help"]);
 assert(help.stdout.includes("read-only"), "help documents read-only profile");
 assert(help.stdout.includes("--profile"), "help documents --profile flag");
+assert(help.stdout.includes("--no-bash"), "help documents --no-bash flag");
+assert(help.stdout.includes(`(default: ${DEFAULT_TOOL_PROFILE})`), "help shows workspace as default profile");
 
 const badProfile = run(["--profile", "nope", "-p", "x"]);
 assert(badProfile.status === 1, "invalid --profile exits 1");

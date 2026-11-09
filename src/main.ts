@@ -8,6 +8,7 @@ import {
   isToolProfile,
   PROFILE_NAMES,
   toolsForProfile,
+  withoutBash,
 } from "./tools/profiles.ts";
 import { createAgentRenderer } from "./ui/renderer.ts";
 import { shouldUseColor } from "./ui/theme.ts";
@@ -35,6 +36,7 @@ Options:
   --model          Override the provider default model
   --no-color       Plain output (no ANSI styling)
   --profile        Tool profile: ${PROFILE_NAMES.join(", ")} (default: ${DEFAULT_TOOL_PROFILE})
+  --no-bash        Never expose the bash tool (even with --profile full)
   -h, --help       Show this message
   --version        Print version number
 
@@ -71,6 +73,7 @@ const { values } = parseArgs({
     model: { type: "string" },
     "no-color": { type: "boolean", default: false },
     profile: { type: "string", default: DEFAULT_TOOL_PROFILE },
+    "no-bash": { type: "boolean", default: false },
   },
   allowPositionals: false,
   strict: true,
@@ -113,6 +116,9 @@ Run nhr --help for details.`);
 let sessionTools;
 try {
   sessionTools = toolsForProfile(profileArg);
+  if (values["no-bash"]) {
+    sessionTools = withoutBash(sessionTools);
+  }
 } catch (e) {
   console.error(`nhr: ${e instanceof Error ? e.message : String(e)}`);
   process.exit(1);

@@ -44,4 +44,9 @@ export function toolsForProfile(profile: ToolProfile): Tool[] {
   return selected;
 }
 
-export const DEFAULT_TOOL_PROFILE: ToolProfile = "full";
+export const DEFAULT_TOOL_PROFILE: ToolProfile = "workspace";
+
+/** Remove shell tool from a tool list (--no-bash / hard guarantee the model never sees bash). */
+export function withoutBash(tools: Tool[]): Tool[] {
+  return tools.filter((t) => t.name !== "bash");
+}

@@ -7,7 +7,7 @@
     "build": "tsc -p tsconfig.build.json",
     "dev": "tsx src/cli.ts",
     "prepublishOnly": "npm run build",
-    "test": "npm run build && node scripts/smoke-one-shot.mjs && node scripts/smoke-color.mjs"
+    "test": "npm run build && node scripts/smoke-one-shot.mjs && node scripts/smoke-color.mjs && node scripts/smoke-profiles.mjs"
   },
   "keywords": [],
   "author": "",

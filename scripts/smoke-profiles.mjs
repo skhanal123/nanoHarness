@@ -1,0 +1,57 @@
+#!/usr/bin/env node
+/** Smoke tests for US-G01 (read-only profile exposes no mutating or shell tools). */
+import { spawnSync } from "node:child_process";
+import { dirname, join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const cli = join(root, "dist/cli.js");
+const profilesModule = pathToFileURL(join(root, "dist/tools/profiles.js")).href;
+
+const { toolsForProfile, PROFILE_NAMES } = await import(profilesModule);
+
+const failures = [];
+
+function assert(condition, label) {
+  if (!condition) failures.push(label);
+}
+
+const forbiddenInReadOnly = new Set(["write", "edit", "mkdir", "bash"]);
+const readOnly = toolsForProfile("read-only");
+const readOnlyNames = new Set(readOnly.map((t) => t.name));
+
+for (const name of forbiddenInReadOnly) {
+  assert(!readOnlyNames.has(name), `read-only profile must not include ${name}`);
+}
+assert(readOnlyNames.has("read") && readOnlyNames.has("list"), "read-only includes lookup/read tools");
+
+const workspace = new Set(toolsForProfile("workspace").map((t) => t.name));
+assert(workspace.has("write") && !workspace.has("bash"), "workspace has writes, not bash");
+
+const full = new Set(toolsForProfile("full").map((t) => t.name));
+assert(full.has("bash"), "full profile includes bash");
+
+function run(args) {
+  return spawnSync(process.execPath, [cli, ...args], {
+    encoding: "utf8",
+    env: { ...process.env, NO_COLOR: "1" },
+  });
+}
+
+const help = run(["--help"]);
+assert(help.stdout.includes("read-only"), "help documents read-only profile");
+assert(help.stdout.includes("--profile"), "help documents --profile flag");
+
+const badProfile = run(["--profile", "nope", "-p", "x"]);
+assert(badProfile.status === 1, "invalid --profile exits 1");
+assert(badProfile.stderr.includes("read-only"), "invalid --profile lists valid names");
+
+assert(PROFILE_NAMES.includes("read-only"), "PROFILE_NAMES includes read-only");
+
+if (failures.length) {
+  console.error("smoke-profiles failures:");
+  for (const f of failures) console.error(`  - ${f}`);
+  process.exit(1);
+}
+
+console.log("smoke-profiles: ok");

@@ -3,7 +3,12 @@ import { parseArgs } from "node:util";
 import { loadEnv, userEnvFileHint } from "./config/env.ts";
 import { getProvider, providerIds } from "./providers/index.ts";
 import type { Provider } from "./types.ts";
-import { tools } from "./tools/index.ts";
+import {
+  DEFAULT_TOOL_PROFILE,
+  isToolProfile,
+  PROFILE_NAMES,
+  toolsForProfile,
+} from "./tools/profiles.ts";
 import { createAgentRenderer } from "./ui/renderer.ts";
 import { shouldUseColor } from "./ui/theme.ts";
 import { runOneShot } from "./session/one-shot.ts";
@@ -29,8 +34,14 @@ Options:
   --provider       Model provider (default: deepseek). One of: ${names}
   --model          Override the provider default model
   --no-color       Plain output (no ANSI styling)
+  --profile        Tool profile: ${PROFILE_NAMES.join(", ")} (default: ${DEFAULT_TOOL_PROFILE})
   -h, --help       Show this message
   --version        Print version number
+
+Profiles:
+  read-only        Lookup and read tools only (no write, edit, mkdir, bash) — suited for CI
+  workspace        File tools without bash
+  full             All tools including bash
 
 Interactive session:
   Run nhr in a terminal (TTY stdin) for multi-turn chat; use -p for one-shot scripts/CI.
@@ -59,6 +70,7 @@ const { values } = parseArgs({
     provider: { type: "string", default: "deepseek" },
     model: { type: "string" },
     "no-color": { type: "boolean", default: false },
+    profile: { type: "string", default: DEFAULT_TOOL_PROFILE },
   },
   allowPositionals: false,
   strict: true,
@@ -91,6 +103,21 @@ Run nhr --help for valid --provider values.`);
 }
 
 const model = values.model ?? provider.defaultModel;
+
+const profileArg = values.profile ?? DEFAULT_TOOL_PROFILE;
+if (!isToolProfile(profileArg)) {
+  console.error(`nhr: unknown --profile "${profileArg}". Choose one of: ${PROFILE_NAMES.join(", ")}.
+Run nhr --help for details.`);
+  process.exit(1);
+}
+let sessionTools;
+try {
+  sessionTools = toolsForProfile(profileArg);
+} catch (e) {
+  console.error(`nhr: ${e instanceof Error ? e.message : String(e)}`);
+  process.exit(1);
+}
+
 const mode = values.prompt ? ("one-shot" as const) : ("repl" as const);
 const useColor = shouldUseColor({
   forcePlain: Boolean(values["no-color"]),
@@ -102,7 +129,13 @@ const renderer = createAgentRenderer({
   useColor,
 });
 
-const sessionOpts = { provider, model, tools, onEvent: renderer.onEvent, renderer };
+const sessionOpts = {
+  provider,
+  model,
+  tools: sessionTools,
+  onEvent: renderer.onEvent,
+  renderer,
+};
 
 if (values.prompt) {
   try {

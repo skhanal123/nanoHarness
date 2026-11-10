@@ -11,6 +11,7 @@ const {
   buildBwrapArgv,
   buildLandlockArgv,
   getSandboxMode,
+  parseWslListOutput,
   planBashSpawn,
   setSandboxMode,
 } = await import(sandboxUrl);
@@ -38,9 +39,18 @@ if (onLinux) {
   // With or without helpers installed, plan should return a valid spawn target
   assert(typeof autoPlan.file === "string" && autoPlan.file.length > 0, "auto plan has executable");
   assert(Array.isArray(autoPlan.args) && autoPlan.args.length > 0, "auto plan has args");
+} else if (process.platform === "win32") {
+  assert(typeof autoPlan.file === "string" && autoPlan.file.length > 0, "win32 auto plan has executable");
+  if (autoPlan.sandboxed) {
+    assert(/wsl\.exe$/i.test(autoPlan.file), "sandboxed win32 plan uses wsl.exe");
+    assert(autoPlan.args[0] === "-d" && autoPlan.args[2] === "--", "win32 plan has wsl argv prefix");
+  }
 } else {
-  assert(!autoPlan.sandboxed, "non-linux auto should not sandbox");
+  assert(!autoPlan.sandboxed, "non-linux/non-win32 auto should not sandbox");
 }
+
+const sample = parseWslListOutput("  NAME              STATE           VERSION\r\n* Ubuntu-24.04      Running         2\r\n");
+assert(sample.length === 1 && sample[0].name === "Ubuntu-24.04" && sample[0].default, "parseWslListOutput");
 
 const bwrapArgv = buildBwrapArgv("/usr/bin/bwrap", workspace, ["/bin/bash", "-c", command]);
 assert(bwrapArgv[0] === "/usr/bin/bwrap", "bwrap argv starts with executable");

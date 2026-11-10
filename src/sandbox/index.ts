@@ -1,10 +1,27 @@
 import { buildBwrapArgv, buildLandlockArgv } from "./linux.ts";
 import { probeLinuxHelpers } from "./probe.ts";
 import type { SandboxBackend, SandboxMode, SandboxProbe } from "./types.ts";
+import {
+  buildWslArgv,
+  pickWslDevDistro,
+  selectLinuxProbeInWsl,
+  winPathToWsl,
+} from "./wsl.ts";
 
 export type { SandboxBackend, SandboxMode, SandboxProbe } from "./types.ts";
 export { buildBwrapArgv, buildLandlockArgv } from "./linux.ts";
 export { probeLinuxHelpers, resetProbeCacheForTests } from "./probe.ts";
+export {
+  buildWslArgv,
+  isWslDistroResponsive,
+  listWslDistros,
+  parseWslListOutput,
+  pickWslDevDistro,
+  probeLinuxHelpersInWsl,
+  resetWslProbeCacheForTests,
+  selectLinuxProbeInWsl,
+  winPathToWsl,
+} from "./wsl.ts";
 
 let sandboxMode: SandboxMode = "none";
 let warnedNoSandbox = false;
@@ -16,6 +33,12 @@ export function getSandboxMode(): SandboxMode {
 export function setSandboxMode(mode: SandboxMode): void {
   sandboxMode = mode;
   warnedNoSandbox = false;
+}
+
+function warnNoSandbox(message: string): void {
+  if (warnedNoSandbox) return;
+  warnedNoSandbox = true;
+  console.error(message);
 }
 
 /** Pick bwrap when both are available (plan: bwrap → landlock fallback). */
@@ -33,28 +56,13 @@ export type BashSpawnPlan = {
   backend?: SandboxBackend;
 };
 
-/**
- * Resolve how to spawn bash for the current platform and sandbox mode.
- * US-G12: on Linux with --sandbox auto, wrap bash when a helper is available.
- */
-export function planBashSpawn(
-  workspace: string,
-  bashExecutable: string,
-  command: string,
-): BashSpawnPlan {
+function planLinuxSandbox(workspace: string, bashExecutable: string, command: string): BashSpawnPlan {
   const inner = [bashExecutable, "-c", command];
-  if (sandboxMode !== "auto" || process.platform !== "linux") {
-    return { file: bashExecutable, args: ["-c", command], sandboxed: false };
-  }
-
   const probe = selectLinuxProbe();
   if (!probe) {
-    if (!warnedNoSandbox) {
-      warnedNoSandbox = true;
-      console.error(
-        "nhr: --sandbox auto but neither bwrap nor landlock-run was found; running bash without kernel sandbox.",
-      );
-    }
+    warnNoSandbox(
+      "nhr: --sandbox auto but neither bwrap nor landlock-run was found; running bash without kernel sandbox.",
+    );
     return { file: bashExecutable, args: ["-c", command], sandboxed: false };
   }
 
@@ -69,4 +77,72 @@ export function planBashSpawn(
     sandboxed: true,
     backend: probe.backend,
   };
+}
+
+function planWin32Sandbox(bashExecutable: string, command: string, workspace: string): BashSpawnPlan {
+  const distro = pickWslDevDistro();
+  if (!distro) {
+    warnNoSandbox(
+      "nhr: --sandbox auto|wsl but no suitable WSL2 distro was found (install Ubuntu, etc.); running Git Bash without kernel sandbox.",
+    );
+    return { file: bashExecutable, args: ["-c", command], sandboxed: false };
+  }
+
+  const wslWorkspace = winPathToWsl(distro.name, workspace);
+  if (!wslWorkspace) {
+    warnNoSandbox(
+      `nhr: --sandbox auto|wsl but could not map workspace into WSL (${distro.name}); running Git Bash without kernel sandbox.`,
+    );
+    return { file: bashExecutable, args: ["-c", command], sandboxed: false };
+  }
+
+  const probe = selectLinuxProbeInWsl(distro.name);
+  if (!probe) {
+    warnNoSandbox(
+      `nhr: --sandbox auto|wsl but neither bwrap nor landlock-run is installed in WSL (${distro.name}); running Git Bash without kernel sandbox.`,
+    );
+    return { file: bashExecutable, args: ["-c", command], sandboxed: false };
+  }
+
+  const linuxBash = "/bin/bash";
+  const linuxInner = [linuxBash, "-c", command];
+  const wrapped =
+    probe.backend === "bwrap"
+      ? buildBwrapArgv(probe.executable, wslWorkspace, linuxInner)
+      : buildLandlockArgv(probe.executable, wslWorkspace, linuxInner);
+
+  return {
+    file: "wsl.exe",
+    args: buildWslArgv(distro.name, wrapped),
+    sandboxed: true,
+    backend: probe.backend,
+  };
+}
+
+/**
+ * Resolve how to spawn bash for the current platform and sandbox mode.
+ * US-G12: on Linux with --sandbox auto, wrap bash when a helper is available.
+ * US-G14: on Windows with --sandbox auto|wsl, run the same wrapper inside WSL when possible.
+ */
+export function planBashSpawn(
+  workspace: string,
+  bashExecutable: string,
+  command: string,
+): BashSpawnPlan {
+  const unsandboxed = { file: bashExecutable, args: ["-c", command], sandboxed: false as const };
+
+  if (sandboxMode === "none") {
+    return unsandboxed;
+  }
+
+  const useWslTransport = process.platform === "win32" && (sandboxMode === "auto" || sandboxMode === "wsl");
+  if (useWslTransport) {
+    return planWin32Sandbox(bashExecutable, command, workspace);
+  }
+
+  if (process.platform === "linux" && (sandboxMode === "auto" || sandboxMode === "wsl")) {
+    return planLinuxSandbox(workspace, bashExecutable, command);
+  }
+
+  return unsandboxed;
 }

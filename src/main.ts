@@ -44,7 +44,7 @@ Options:
   --no-bash        Never expose the bash tool (even with --profile full)
   --workspace      Workspace root for file tools (default: current working directory at startup)
   --trust          One-shot only: allow bash without approval (dangerous; use only when you accept arbitrary shell)
-  --sandbox        Shell confinement: auto (default with --profile full on Linux) or none
+  --sandbox        Shell confinement: auto (default with --profile full), none, or wsl (Windows: force WSL path)
   -h, --help       Show this message
   --version        Print version number
 
@@ -57,7 +57,8 @@ Interactive session:
   Run nhr in a terminal (TTY stdin) for multi-turn chat; use -p for one-shot scripts/CI.
   Commands: /help, /clear (reset context), /exit or /quit; Ctrl+D also exits.
   With --profile full, each bash invocation asks for approval (y/N) before it runs.
-  On Linux, --sandbox auto wraps approved bash in bwrap or landlock-run when available.
+  With --sandbox auto, bash uses bwrap or landlock-run on Linux, or the same wrappers inside WSL2 on Windows.
+  If WSL or sandbox helpers are missing on Windows, a warning is printed and Git Bash runs without kernel isolation.
 
 One-shot and shell:
   In -p mode, bash (and any future prompted tools) are denied without hanging for input.
@@ -158,8 +159,8 @@ try {
 
 const defaultSandbox: SandboxMode = profileArg === "full" ? "auto" : "none";
 const sandboxRaw = values.sandbox ?? defaultSandbox;
-if (sandboxRaw !== "auto" && sandboxRaw !== "none") {
-  console.error(`nhr: unknown --sandbox "${sandboxRaw}". Choose auto or none.
+if (sandboxRaw !== "auto" && sandboxRaw !== "none" && sandboxRaw !== "wsl") {
+  console.error(`nhr: unknown --sandbox "${sandboxRaw}". Choose auto, none, or wsl.
 Run nhr --help for details.`);
   process.exit(1);
 }

@@ -1,8 +1,8 @@
 import { readFile } from "node:fs/promises";
-import type { Tool } from "../types.ts";
+import type { ToolDefinition } from "../types.ts";
 import { resolvePath } from "./util.ts";
 
-export const readTool: Tool = {
+export const readTool: ToolDefinition = {
   name: "read",
   description: "Read a file",
   parameters: {

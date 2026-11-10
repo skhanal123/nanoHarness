@@ -73,6 +73,14 @@ export function createAgentRenderer(opts: RendererOptions): AgentRenderer {
           console.log(theme.labeledLine("args", args));
           break;
         }
+        case "tool_policy": {
+          console.log(
+            theme.dim(
+              `policy ${event.outcome}: ${event.call.name} — ${event.message}`,
+            ),
+          );
+          break;
+        }
         case "tool_end": {
           console.log(theme.labeledLine("tool-result", event.call.name));
           printDimResult(theme, event.result);

@@ -1,0 +1,65 @@
+#!/usr/bin/env node
+/** Smoke tests for US-G06 — single policy gate before tool execution. */
+import { dirname, join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const policyModule = pathToFileURL(join(root, "dist/agent/policy.js")).href;
+const metaModule = pathToFileURL(join(root, "dist/tools/meta.js")).href;
+
+const { defaultPolicyEvaluator, resolvePolicyDecision } = await import(policyModule);
+const { toolKind } = await import(metaModule);
+
+const failures = [];
+
+function assert(condition, label) {
+  if (!condition) failures.push(label);
+}
+
+const bashReq = {
+  toolName: "bash",
+  kind: toolKind("bash"),
+  arguments: { command: "echo hi" },
+  sessionMode: "one-shot",
+  trust: false,
+};
+
+const readReq = {
+  toolName: "read",
+  kind: toolKind("read"),
+  arguments: { path: "README.md" },
+  sessionMode: "one-shot",
+  trust: false,
+};
+
+assert(defaultPolicyEvaluator(bashReq).action === "prompt", "bash → prompt");
+assert(defaultPolicyEvaluator(readReq).action === "allow", "read → allow");
+
+const oneShotDeny = await resolvePolicyDecision(
+  defaultPolicyEvaluator(bashReq),
+  bashReq,
+  { trust: false },
+);
+assert(oneShotDeny.resolved === "skip" && oneShotDeny.outcome === "denied", "one-shot prompt fails closed");
+
+const withTrust = await resolvePolicyDecision(
+  defaultPolicyEvaluator(bashReq),
+  { ...bashReq, trust: true },
+  { trust: true },
+);
+assert(withTrust.resolved === "execute", "trust allows prompted shell");
+
+const customDeny = await resolvePolicyDecision(
+  { action: "deny", reason: "blocked by rule" },
+  readReq,
+  { trust: false },
+);
+assert(customDeny.resolved === "skip" && customDeny.outcome === "denied", "custom deny skips execute");
+
+if (failures.length) {
+  console.error("smoke-policy failures:");
+  for (const f of failures) console.error(`  - ${f}`);
+  process.exit(1);
+}
+
+console.log("smoke-policy: ok");

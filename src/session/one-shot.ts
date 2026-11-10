@@ -8,6 +8,8 @@ export type OneShotOptions = {
   tools: Tool[];
   prompt: string;
   onEvent: (event: AgentEvent) => void;
+  /** Allow policy-prompted tools (e.g. bash) without interactive approval (US-G08). */
+  trust?: boolean;
 };
 
 /** Single-turn `nhr -p "…"` — unchanged contract for scripts, CI, and README examples. */
@@ -19,5 +21,7 @@ export async function runOneShot(opts: OneShotOptions): Promise<void> {
     tools: opts.tools,
     messages,
     onEvent: opts.onEvent,
+    sessionMode: "one-shot",
+    trust: opts.trust,
   });
 }

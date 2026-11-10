@@ -1,9 +1,9 @@
 import { stat } from "node:fs/promises";
-import type { Tool } from "../types.ts";
+import type { ToolDefinition } from "../types.ts";
 import { truncateHead } from "./truncate.ts";
 import { buildIgnore, formatBytes, num, relPath, resolvePath, walk } from "./util.ts";
 
-export const listTool: Tool = {
+export const listTool: ToolDefinition = {
   name: "list",
   description:
     "List files and folders. Set recursive=true to walk subfolders as an indented tree with file sizes. " +

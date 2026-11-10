@@ -1,9 +1,9 @@
 import { mkdir, stat, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
-import type { Tool } from "../types.ts";
+import type { ToolDefinition } from "../types.ts";
 import { formatBytes, relPath, resolvePath } from "./util.ts";
 
-export const writeTool: Tool = {
+export const writeTool: ToolDefinition = {
   name: "write",
   description:
     "Create a file or overwrite it completely. Missing parent folders are created. Use `edit` instead for small changes to an existing file.",

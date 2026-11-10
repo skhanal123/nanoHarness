@@ -1,8 +1,8 @@
-import type { Tool } from "../types.ts";
+import type { ToolDefinition } from "../types.ts";
 import { truncateHead } from "./truncate.ts";
 import { buildIgnore, makeMatcher, num, relPath, resolvePath, walk } from "./util.ts";
 
-export const findTool: Tool = {
+export const findTool: ToolDefinition = {
   name: "find",
   description:
     "Find files or folders by name using a glob, e.g. '*.test.ts', 'index.ts', 'src/**/index.ts'. " +

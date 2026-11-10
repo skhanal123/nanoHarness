@@ -1,8 +1,8 @@
 import { readFile, stat, writeFile } from "node:fs/promises";
-import type { Tool } from "../types.ts";
+import type { ToolDefinition } from "../types.ts";
 import { relPath, resolvePath } from "./util.ts";
 
-export const editTool: Tool = {
+export const editTool: ToolDefinition = {
   name: "edit",
   description:
     "Replace an exact string inside a file. oldString must match the file byte for byte (indentation included). " +

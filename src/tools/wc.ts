@@ -1,5 +1,5 @@
 import { readFile, stat } from "node:fs/promises";
-import type { Tool } from "../types.ts";
+import type { ToolDefinition } from "../types.ts";
 import { isBinary, makeMatcher, relPath, resolvePath, walk } from "./util.ts";
 
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
@@ -15,7 +15,7 @@ async function countFile(abs: string): Promise<{ lines: number; words: number; b
   return { lines, words, bytes: info.size };
 }
 
-export const wcTool: Tool = {
+export const wcTool: ToolDefinition = {
   name: "wc",
   description:
     "Count lines, words and bytes for one or more files or globs (like `wc -l`). Useful to size up a file before reading it.",

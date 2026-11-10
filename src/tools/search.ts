@@ -1,11 +1,11 @@
 import { readFile, stat } from "node:fs/promises";
-import type { Tool } from "../types.ts";
+import type { ToolDefinition } from "../types.ts";
 import { truncateHead } from "./truncate.ts";
 import { buildIgnore, isBinary, makeMatcher, num, relPath, resolvePath, walk } from "./util.ts";
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
-export const searchTool: Tool = {
+export const searchTool: ToolDefinition = {
   name: "search",
   description:
     "Search the contents of files with a regular expression (like `grep -rn`). " +

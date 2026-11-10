@@ -1,4 +1,5 @@
-import type { Tool } from "../types.ts";
+import type { Tool, ToolDefinition } from "../types.ts";
+import { toolKind } from "./meta.ts";
 
 import { bashTool } from "./bash.ts";
 import { readTool } from "./read.ts";
@@ -12,24 +13,28 @@ import { writeTool } from "./write.ts";
 import { editTool } from "./edit.ts";
 import { mkdirTool } from "./mkdir.ts";
 
+function withKind(tool: ToolDefinition): Tool {
+  return { ...tool, kind: toolKind(tool.name) };
+}
+
 // Read-only tools first, then the ones that change files, then bash (the escape hatch).
 export const tools: Tool[] = [
   // look around
-  listTool,
-  findTool,
-  searchTool,
-  statTool,
-  wcTool,
+  withKind(listTool),
+  withKind(findTool),
+  withKind(searchTool),
+  withKind(statTool),
+  withKind(wcTool),
   // read
-  readTool,
-  headTool,
-  tailTool,
+  withKind(readTool),
+  withKind(headTool),
+  withKind(tailTool),
   // change
-  writeTool,
-  editTool,
-  mkdirTool,
+  withKind(writeTool),
+  withKind(editTool),
+  withKind(mkdirTool),
   // anything else
-  bashTool,
+  withKind(bashTool),
 ];
 
 export const toolsByName: Record<string, Tool> = Object.fromEntries(tools.map((t) => [t.name, t]));

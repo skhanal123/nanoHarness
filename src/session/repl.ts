@@ -2,6 +2,7 @@ import * as readline from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
 import { runAgent } from "../agent/loop.ts";
 import type { AgentRenderer } from "../ui/renderer.ts";
+import type { PolicyRequest } from "../agent/policy.ts";
 import type { Message, Provider, Tool } from "../types.ts";
 
 export type ReplOptions = {
@@ -10,6 +11,8 @@ export type ReplOptions = {
   tools: Tool[];
   onEvent: AgentRenderer["onEvent"];
   renderer: AgentRenderer;
+  onPolicyPrompt?: (request: PolicyRequest) => Promise<boolean>;
+  trust?: boolean;
 };
 
 function replHelp(): void {
@@ -57,7 +60,14 @@ export async function runRepl(opts: ReplOptions): Promise<void> {
 
       messages.push({ role: "user", content: trimmed });
       try {
-        await runAgent({ ...opts, messages, onEvent: opts.onEvent });
+        await runAgent({
+          ...opts,
+          messages,
+          onEvent: opts.onEvent,
+          sessionMode: "repl",
+          onPolicyPrompt: opts.onPolicyPrompt,
+          trust: opts.trust,
+        });
       } catch (e) {
         console.error(
           `\nnhr: ${e instanceof Error ? e.message : String(e)}\n`,

@@ -1,5 +1,5 @@
 import { readFile, stat } from "node:fs/promises";
-import type { Tool } from "../types.ts";
+import type { ToolDefinition } from "../types.ts";
 import { isBinary, num, relPath, resolvePath } from "./util.ts";
 
 /** Show the first or last `count` lines of a file without dragging in the whole thing. */
@@ -26,7 +26,7 @@ function lineCount(args: Record<string, unknown>): number {
   return Math.max(1, num(args.lines, 50));
 }
 
-export const headTool: Tool = {
+export const headTool: ToolDefinition = {
   name: "head",
   description: "Show the first lines of a file (default 50) without reading the whole file into the conversation.",
   parameters: {
@@ -42,7 +42,7 @@ export const headTool: Tool = {
   },
 };
 
-export const tailTool: Tool = {
+export const tailTool: ToolDefinition = {
   name: "tail",
   description: "Show the last lines of a file (default 50). Handy for logs and generated files.",
   parameters: {

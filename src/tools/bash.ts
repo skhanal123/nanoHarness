@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { delimiter, join } from "node:path";
-import type { Tool } from "../types.ts";
+import type { ToolDefinition } from "../types.ts";
 import { truncateTail } from "./truncate.ts";
 
 // kept for backwards compatibility with the old location
@@ -50,7 +50,7 @@ function runBash(command: string, timeoutMs: number): Promise<string> {
   });
 }
 
-export const bashTool: Tool = {
+export const bashTool: ToolDefinition = {
   name: "bash",
   description: "Run a bash command in the current folder. Returns stdout, stderr and the exit code.",
   parameters: {

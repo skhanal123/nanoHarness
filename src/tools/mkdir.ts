@@ -1,8 +1,8 @@
 import { mkdir, stat } from "node:fs/promises";
-import type { Tool } from "../types.ts";
+import type { ToolDefinition } from "../types.ts";
 import { relPath, resolvePath } from "./util.ts";
 
-export const mkdirTool: Tool = {
+export const mkdirTool: ToolDefinition = {
   name: "mkdir",
   description: "Create a folder, including any missing parent folders. Does nothing if it already exists.",
   parameters: {

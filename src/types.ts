@@ -1,4 +1,5 @@
 import { StreamingFile } from "openai/uploads";
+import type { ToolKind } from "./tools/meta.ts";
 
 export type Usage = { input: number; output: number };
 export type StopReason = "stop" | "length" | "toolUse";
@@ -28,7 +29,12 @@ export type Message = UserMessage | AssistantMessage | ToolResultMessage;
 
 export type ToolSpec = {name: string, description: string, parameters: Record<string, unknown>}
 
-export type Tool = ToolSpec & {execute: (args: Record<string, unknown>) => Promise<string>}
+/** Tool module export before `kind` is attached in tools/index.ts. */
+export type ToolDefinition = ToolSpec & {
+  execute: (args: Record<string, unknown>) => Promise<string>;
+};
+
+export type Tool = ToolDefinition & { kind: ToolKind };
 
 export type StreamEvent =
   | { type: "text_delta"; delta: string }

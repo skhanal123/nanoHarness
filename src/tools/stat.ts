@@ -1,5 +1,5 @@
 import { lstat, readdir, readlink, stat } from "node:fs/promises";
-import type { Tool } from "../types.ts";
+import type { ToolDefinition } from "../types.ts";
 import { formatBytes, formatDate, formatMode, relPath, resolvePath } from "./util.ts";
 
 function toList(args: Record<string, unknown>): string[] {
@@ -9,7 +9,7 @@ function toList(args: Record<string, unknown>): string[] {
   return out;
 }
 
-export const statTool: Tool = {
+export const statTool: ToolDefinition = {
   name: "stat",
   description:
     "Show details about files or folders: type, size, permissions and timestamps, plus entry count for folders and target for symlinks.",

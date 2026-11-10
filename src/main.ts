@@ -10,6 +10,7 @@ import {
   toolsForProfile,
   withoutBash,
 } from "./tools/profiles.ts";
+import { setWorkspaceRoot } from "./tools/util.ts";
 import { createAgentRenderer } from "./ui/renderer.ts";
 import { shouldUseColor } from "./ui/theme.ts";
 import { runOneShot } from "./session/one-shot.ts";
@@ -17,6 +18,9 @@ import { runRepl } from "./session/repl.ts";
 
 // Shell/CI env wins; optional user file and cwd `.env` fill gaps (see plan Phase B).
 loadEnv();
+
+// Pin workspace root at startup (US-G04); --workspace is applied after arg parse below.
+setWorkspaceRoot(process.cwd());
 
 const pkgVersion = JSON.parse(
   readFileSync(new URL("../package.json", import.meta.url), "utf8"),
@@ -37,6 +41,7 @@ Options:
   --no-color       Plain output (no ANSI styling)
   --profile        Tool profile: ${PROFILE_NAMES.join(", ")} (default: ${DEFAULT_TOOL_PROFILE})
   --no-bash        Never expose the bash tool (even with --profile full)
+  --workspace      Workspace root for file tools (default: current working directory at startup)
   -h, --help       Show this message
   --version        Print version number
 
@@ -74,6 +79,7 @@ const { values } = parseArgs({
     "no-color": { type: "boolean", default: false },
     profile: { type: "string", default: DEFAULT_TOOL_PROFILE },
     "no-bash": { type: "boolean", default: false },
+    workspace: { type: "string" },
   },
   allowPositionals: false,
   strict: true,
@@ -87,6 +93,15 @@ if (values.help) {
 if (values.version) {
   console.log(pkgVersion);
   process.exit(0);
+}
+
+if (values.workspace) {
+  try {
+    setWorkspaceRoot(values.workspace);
+  } catch (e) {
+    console.error(`nhr: invalid --workspace: ${e instanceof Error ? e.message : String(e)}`);
+    process.exit(1);
+  }
 }
 
 if (!values.prompt && !process.stdin.isTTY) {

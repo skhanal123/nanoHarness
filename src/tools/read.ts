@@ -1,17 +1,19 @@
 import { readFile } from "node:fs/promises";
-import { resolve } from "node:path";
 import type { Tool } from "../types.ts";
+import { resolvePath } from "./util.ts";
+
 export const readTool: Tool = {
   name: "read",
   description: "Read a file",
   parameters: {
     type: "object",
     properties: {
-      path: { type: "string", description: "Path to the file, relative to the current folder" },
+      path: { type: "string", description: "Path to the file, relative to the workspace root" },
     },
     required: ["path"],
   },
   async execute(args) {
-    return readFile(resolve(process.cwd(), String(args.path)), "utf-8")
+    if (typeof args.path !== "string" || !args.path.trim()) throw new Error("path is required");
+    return readFile(resolvePath(args.path), "utf-8");
   },
 };

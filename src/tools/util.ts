@@ -1,13 +1,56 @@
 import { readdir, stat } from "node:fs/promises";
-import { join, relative, resolve, sep } from "node:path";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 
 // Folders that are almost never interesting and are expensive to walk.
 export const DEFAULT_IGNORES = [".git", "node_modules", ".hg", ".svn"];
 
-/** Resolve a tool argument to an absolute path, relative to the folder nhr runs in. */
+/** Workspace boundary for path-based tools (default: cwd at startup). */
+let workspaceRoot = resolve(process.cwd());
+
+/** Set the workspace root used for path resolution and containment (US-G04). */
+export function setWorkspaceRoot(p: string): void {
+  workspaceRoot = resolve(p);
+}
+
+export function getWorkspaceRoot(): string {
+  return workspaceRoot;
+}
+
+/** Thrown when a resolved path lies outside {@link getWorkspaceRoot} (US-G05). */
+export class WorkspacePathError extends Error {
+  readonly inputPath: string;
+  readonly resolvedPath: string;
+
+  constructor(inputPath: string, resolvedPath: string) {
+    const rootDisplay = toPosix(workspaceRoot);
+    const resolvedDisplay = toPosix(resolvedPath);
+    super(
+      `path escapes workspace: "${inputPath}" resolves to "${resolvedDisplay}" outside workspace root "${rootDisplay}". ` +
+        `Use a path inside the workspace.`,
+    );
+    this.name = "WorkspacePathError";
+    this.inputPath = inputPath;
+    this.resolvedPath = resolvedPath;
+  }
+}
+
+function assertInsideWorkspace(abs: string, inputPath: string): void {
+  const resolved = resolve(abs);
+  const rel = relative(workspaceRoot, resolved);
+  if (rel.startsWith("..") || (rel !== "" && isAbsolute(rel))) {
+    throw new WorkspacePathError(inputPath, resolved);
+  }
+}
+
+/**
+ * Resolve a tool argument to an absolute path under the workspace root.
+ * Rejects paths that escape the workspace after normalization (symlinks not followed).
+ */
 export function resolvePath(p: unknown, fallback = "."): string {
   const s = typeof p === "string" && p.trim() ? p : fallback;
-  return resolve(process.cwd(), s);
+  const abs = resolve(workspaceRoot, s);
+  assertInsideWorkspace(abs, s);
+  return abs;
 }
 
 /** Always use "/" so globs and output look the same on Windows and POSIX. */
@@ -15,9 +58,9 @@ export function toPosix(p: string): string {
   return sep === "/" ? p : p.split(sep).join("/");
 }
 
-/** Absolute path -> path relative to cwd, e.g. "src/tools/read.ts". */
+/** Absolute path -> path relative to the workspace root, e.g. "src/tools/read.ts". */
 export function relPath(abs: string): string {
-  const r = toPosix(relative(process.cwd(), abs));
+  const r = toPosix(relative(workspaceRoot, abs));
   return r === "" ? "." : r;
 }
 

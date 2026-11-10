@@ -56,6 +56,32 @@ const customDeny = await resolvePolicyDecision(
 );
 assert(customDeny.resolved === "skip" && customDeny.outcome === "denied", "custom deny skips execute");
 
+const replReq = { ...bashReq, sessionMode: "repl" };
+
+const replApproved = await resolvePolicyDecision(
+  defaultPolicyEvaluator(bashReq),
+  replReq,
+  { trust: false, onPrompt: async () => true },
+);
+assert(replApproved.resolved === "execute", "REPL approval runs bash");
+
+const replRejected = await resolvePolicyDecision(
+  defaultPolicyEvaluator(bashReq),
+  replReq,
+  { trust: false, onPrompt: async () => false },
+);
+assert(
+  replRejected.resolved === "skip" && replRejected.outcome === "skipped",
+  "REPL rejection skips bash",
+);
+
+const replNoHandler = await resolvePolicyDecision(
+  defaultPolicyEvaluator(bashReq),
+  replReq,
+  { trust: false },
+);
+assert(replNoHandler.resolved === "skip" && replNoHandler.outcome === "denied", "REPL without handler denies");
+
 if (failures.length) {
   console.error("smoke-policy failures:");
   for (const f of failures) console.error(`  - ${f}`);

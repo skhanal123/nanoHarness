@@ -53,6 +53,7 @@ Profiles:
 Interactive session:
   Run nhr in a terminal (TTY stdin) for multi-turn chat; use -p for one-shot scripts/CI.
   Commands: /help, /clear (reset context), /exit or /quit; Ctrl+D also exits.
+  With --profile full, each bash invocation asks for approval (y/N) before it runs.
 
 Environment:
   Precedence: shell/CI (highest), then optional user file (${userEnvFileHint()}),
@@ -168,5 +169,5 @@ if (values.prompt) {
   process.exit(0);
 }
 
-await runRepl(sessionOpts);
+await runRepl({ ...sessionOpts, useColor });
 process.exit(0);

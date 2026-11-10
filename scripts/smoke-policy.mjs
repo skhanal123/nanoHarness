@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** Smoke tests for US-G06 — single policy gate before tool execution. */
+/** Smoke tests for US-G06 / US-G07 / US-G08 — policy gate and one-shot fail-closed. */
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 

@@ -31,6 +31,14 @@ assert(help.status === 0, "--help exits 0");
 assert(help.stdout.includes('nhr -p "'), "help documents one-shot -p");
 assert(help.stdout.includes("/exit"), "help documents interactive exit controls");
 assert(help.stdout.includes("/clear"), "help documents /clear");
+assert(help.stdout.includes("--trust"), "help documents --trust for one-shot shell");
+
+const trustNoPrompt = run(["--trust"]);
+assert(trustNoPrompt.status === 1, "--trust without -p exits 1");
+assert(
+  trustNoPrompt.stderr.includes("one-shot"),
+  "--trust without -p explains one-shot requirement",
+);
 
 const noPromptPipe = run([], "");
 assert(noPromptPipe.status === 1, "piped stdin without -p exits 1");

@@ -42,6 +42,7 @@ Options:
   --profile        Tool profile: ${PROFILE_NAMES.join(", ")} (default: ${DEFAULT_TOOL_PROFILE})
   --no-bash        Never expose the bash tool (even with --profile full)
   --workspace      Workspace root for file tools (default: current working directory at startup)
+  --trust          One-shot only: allow bash without approval (dangerous; use only when you accept arbitrary shell)
   -h, --help       Show this message
   --version        Print version number
 
@@ -54,6 +55,10 @@ Interactive session:
   Run nhr in a terminal (TTY stdin) for multi-turn chat; use -p for one-shot scripts/CI.
   Commands: /help, /clear (reset context), /exit or /quit; Ctrl+D also exits.
   With --profile full, each bash invocation asks for approval (y/N) before it runs.
+
+One-shot and shell:
+  In -p mode, bash (and any future prompted tools) are denied without hanging for input.
+  Pass --trust only if you intentionally allow shell in CI or scripts without a human prompt.
 
 Environment:
   Precedence: shell/CI (highest), then optional user file (${userEnvFileHint()}),
@@ -81,6 +86,7 @@ const { values } = parseArgs({
     profile: { type: "string", default: DEFAULT_TOOL_PROFILE },
     "no-bash": { type: "boolean", default: false },
     workspace: { type: "string" },
+    trust: { type: "boolean", default: false },
   },
   allowPositionals: false,
   strict: true,
@@ -103,6 +109,12 @@ if (values.workspace) {
     console.error(`nhr: invalid --workspace: ${e instanceof Error ? e.message : String(e)}`);
     process.exit(1);
   }
+}
+
+if (values.trust && !values.prompt) {
+  console.error(`nhr: --trust applies only to one-shot mode (use -p "…").
+Run nhr --help for details.`);
+  process.exit(1);
 }
 
 if (!values.prompt && !process.stdin.isTTY) {
@@ -151,12 +163,15 @@ const renderer = createAgentRenderer({
   useColor,
 });
 
+const trust = Boolean(values.trust);
+
 const sessionOpts = {
   provider,
   model,
   tools: sessionTools,
   onEvent: renderer.onEvent,
   renderer,
+  trust,
 };
 
 if (values.prompt) {

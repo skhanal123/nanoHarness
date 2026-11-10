@@ -10,6 +10,7 @@ import {
   toolsForProfile,
   withoutBash,
 } from "./tools/profiles.ts";
+import { setSandboxMode, type SandboxMode } from "./sandbox/index.ts";
 import { setWorkspaceRoot } from "./tools/util.ts";
 import { createAgentRenderer } from "./ui/renderer.ts";
 import { shouldUseColor } from "./ui/theme.ts";
@@ -43,6 +44,7 @@ Options:
   --no-bash        Never expose the bash tool (even with --profile full)
   --workspace      Workspace root for file tools (default: current working directory at startup)
   --trust          One-shot only: allow bash without approval (dangerous; use only when you accept arbitrary shell)
+  --sandbox        Shell confinement: auto (default with --profile full on Linux) or none
   -h, --help       Show this message
   --version        Print version number
 
@@ -55,6 +57,7 @@ Interactive session:
   Run nhr in a terminal (TTY stdin) for multi-turn chat; use -p for one-shot scripts/CI.
   Commands: /help, /clear (reset context), /exit or /quit; Ctrl+D also exits.
   With --profile full, each bash invocation asks for approval (y/N) before it runs.
+  On Linux, --sandbox auto wraps approved bash in bwrap or landlock-run when available.
 
 One-shot and shell:
   In -p mode, bash (and any future prompted tools) are denied without hanging for input.
@@ -87,6 +90,7 @@ const { values } = parseArgs({
     "no-bash": { type: "boolean", default: false },
     workspace: { type: "string" },
     trust: { type: "boolean", default: false },
+    sandbox: { type: "string" },
   },
   allowPositionals: false,
   strict: true,
@@ -151,6 +155,15 @@ try {
   console.error(`nhr: ${e instanceof Error ? e.message : String(e)}`);
   process.exit(1);
 }
+
+const defaultSandbox: SandboxMode = profileArg === "full" ? "auto" : "none";
+const sandboxRaw = values.sandbox ?? defaultSandbox;
+if (sandboxRaw !== "auto" && sandboxRaw !== "none") {
+  console.error(`nhr: unknown --sandbox "${sandboxRaw}". Choose auto or none.
+Run nhr --help for details.`);
+  process.exit(1);
+}
+setSandboxMode(sandboxRaw);
 
 const mode = values.prompt ? ("one-shot" as const) : ("repl" as const);
 const useColor = shouldUseColor({

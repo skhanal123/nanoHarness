@@ -1,0 +1,67 @@
+#!/usr/bin/env node
+/** Smoke tests for US-G12 (Linux sandbox argv planning). */
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const root = join(fileURLToPath(new URL(".", import.meta.url)), "..");
+const sandboxUrl = pathToFileURL(join(root, "dist/sandbox/index.js")).href;
+
+const {
+  buildBwrapArgv,
+  buildLandlockArgv,
+  getSandboxMode,
+  planBashSpawn,
+  setSandboxMode,
+} = await import(sandboxUrl);
+
+const failures = [];
+
+function assert(condition, label) {
+  if (!condition) failures.push(label);
+}
+
+const workspace = resolve(join(tmpdir(), "nhr-sandbox-smoke"));
+const command = "echo ok";
+
+setSandboxMode("none");
+assert(getSandboxMode() === "none", "setSandboxMode(none)");
+
+const unsandboxed = planBashSpawn(workspace, "/bin/bash", command);
+assert(!unsandboxed.sandboxed, "mode none should not sandbox");
+assert(unsandboxed.file === "/bin/bash", "mode none uses bash directly");
+
+setSandboxMode("auto");
+const onLinux = process.platform === "linux";
+const autoPlan = planBashSpawn(workspace, "/bin/bash", command);
+if (onLinux) {
+  // With or without helpers installed, plan should return a valid spawn target
+  assert(typeof autoPlan.file === "string" && autoPlan.file.length > 0, "auto plan has executable");
+  assert(Array.isArray(autoPlan.args) && autoPlan.args.length > 0, "auto plan has args");
+} else {
+  assert(!autoPlan.sandboxed, "non-linux auto should not sandbox");
+}
+
+const bwrapArgv = buildBwrapArgv("/usr/bin/bwrap", workspace, ["/bin/bash", "-c", command]);
+assert(bwrapArgv[0] === "/usr/bin/bwrap", "bwrap argv starts with executable");
+assert(
+  bwrapArgv.includes("--bind") && bwrapArgv.includes(workspace),
+  "bwrap argv binds workspace",
+);
+assert(bwrapArgv.includes("--chdir") && bwrapArgv[bwrapArgv.indexOf("--chdir") + 1] === workspace, "bwrap chdir");
+
+const landlockArgv = buildLandlockArgv("/usr/bin/landlock-run", workspace, ["/bin/bash", "-c", command]);
+assert(landlockArgv[0] === "/usr/bin/landlock-run", "landlock argv starts with executable");
+assert(
+  landlockArgv.some((a) => a === `--fs-write=${workspace}`),
+  "landlock argv grants workspace write",
+);
+assert(landlockArgv.includes("--"), "landlock argv separates wrapper from inner command");
+
+if (failures.length) {
+  console.error("smoke-sandbox failures:");
+  for (const f of failures) console.error(" -", f);
+  process.exit(1);
+}
+
+console.log("smoke-sandbox: ok");

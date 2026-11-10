@@ -1,8 +1,10 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { delimiter, join } from "node:path";
+import { planBashSpawn } from "../sandbox/index.ts";
 import type { ToolDefinition } from "../types.ts";
 import { truncateTail } from "./truncate.ts";
+import { getWorkspaceRoot } from "./util.ts";
 
 // kept for backwards compatibility with the old location
 export { truncateTail };
@@ -29,7 +31,13 @@ export function findBash(): string {
 
 function runBash(command: string, timeoutMs: number): Promise<string> {
   return new Promise((resolve) => {
-    const child = spawn(findBash(), ["-c", command], { cwd: process.cwd(), windowsHide: true });
+    const bash = findBash();
+    const workspace = getWorkspaceRoot();
+    const plan = planBashSpawn(workspace, bash, command);
+    const child = spawn(plan.file, plan.args, {
+      cwd: workspace,
+      windowsHide: true,
+    });
     let out = "";
     child.stdout.on("data", (d) => (out += d));
     child.stderr.on("data", (d) => (out += d));

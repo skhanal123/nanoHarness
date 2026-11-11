@@ -10,6 +10,7 @@ import {
   toolsForProfile,
   withoutBash,
 } from "./tools/profiles.ts";
+import { defaultBashPolicyFor, setBashPolicyMode, type BashPolicyMode } from "./agent/bash-policy.ts";
 import { setSandboxMode, type SandboxMode } from "./sandbox/index.ts";
 import { setWorkspaceRoot } from "./tools/util.ts";
 import { createAgentRenderer } from "./ui/renderer.ts";
@@ -45,6 +46,7 @@ Options:
   --workspace      Workspace root for file tools (default: current working directory at startup)
   --trust          One-shot only: allow bash without approval (dangerous; use only when you accept arbitrary shell)
   --sandbox        Shell confinement: auto (default with --profile full), none, or wsl (Windows: force WSL path)
+  --bash-policy    Bash approval: auto (default with --profile full and --sandbox auto), prompt (always ask), or deny
   -h, --help       Show this message
   --version        Print version number
 
@@ -56,9 +58,10 @@ Profiles:
 Interactive session:
   Run nhr in a terminal (TTY stdin) for multi-turn chat; use -p for one-shot scripts/CI.
   Commands: /help, /clear (reset context), /exit or /quit; Ctrl+D also exits.
-  With --profile full, each bash invocation asks for approval (y/N) before it runs.
+  With --bash-policy auto and an active kernel sandbox, routine bash runs without a per-command y/N prompt.
+  With --bash-policy prompt, each bash invocation asks for approval (y/N) before it runs.
   With --sandbox auto, bash uses bwrap or landlock-run on Linux, or the same wrappers inside WSL2 on Windows.
-  If WSL or sandbox helpers are missing on Windows, a warning is printed and Git Bash runs without kernel isolation.
+  If WSL or sandbox helpers are missing, bash falls back to an approval prompt (auto) or deny in one-shot unless --trust.
 
 One-shot and shell:
   In -p mode, bash (and any future prompted tools) are denied without hanging for input.
@@ -92,6 +95,7 @@ const { values } = parseArgs({
     workspace: { type: "string" },
     trust: { type: "boolean", default: false },
     sandbox: { type: "string" },
+    "bash-policy": { type: "string" },
   },
   allowPositionals: false,
   strict: true,
@@ -165,6 +169,15 @@ Run nhr --help for details.`);
   process.exit(1);
 }
 setSandboxMode(sandboxRaw);
+
+const defaultBashPolicy = defaultBashPolicyFor(profileArg, sandboxRaw);
+const bashPolicyRaw = values["bash-policy"] ?? defaultBashPolicy;
+if (bashPolicyRaw !== "auto" && bashPolicyRaw !== "prompt" && bashPolicyRaw !== "deny") {
+  console.error(`nhr: unknown --bash-policy "${bashPolicyRaw}". Choose auto, prompt, or deny.
+Run nhr --help for details.`);
+  process.exit(1);
+}
+setBashPolicyMode(bashPolicyRaw as BashPolicyMode);
 
 const mode = values.prompt ? ("one-shot" as const) : ("repl" as const);
 const useColor = shouldUseColor({

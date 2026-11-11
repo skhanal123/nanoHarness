@@ -24,7 +24,8 @@ function replHelp(): void {
   /clear  Reset in-session conversation context
   /exit   Quit (Ctrl+D also exits)
 
-  With --profile full, bash runs only after you approve at the prompt (y/N).
+  With --bash-policy prompt, bash runs only after you approve at the prompt (y/N).
+  With --bash-policy auto and kernel sandbox active, routine bash runs without per-command approval.
 `);
 }
 

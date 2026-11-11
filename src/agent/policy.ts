@@ -1,3 +1,4 @@
+import { evaluateShellPolicy } from "./bash-policy.ts";
 import type { ToolKind } from "../tools/meta.ts";
 
 /** Outcome of a policy evaluator before any user prompt (--trust is applied in resolvePolicy). */
@@ -19,10 +20,11 @@ export type PolicyEvaluator = (request: PolicyRequest) => PolicyDecision;
 
 export const defaultPolicyEvaluator: PolicyEvaluator = (request) => {
   if (request.kind === "shell") {
-    return {
-      action: "prompt",
-      reason: "shell execution requires explicit approval",
-    };
+    const command =
+      typeof request.arguments.command === "string"
+        ? request.arguments.command
+        : String(request.arguments.command ?? "");
+    return evaluateShellPolicy(command);
   }
   return { action: "allow" };
 };

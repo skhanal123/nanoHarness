@@ -1,7 +1,14 @@
 import type { AgentEvent } from "../agent/loop.ts";
 import { redactForLogs } from "../config/redact.ts";
-import type { Provider } from "../types.ts";
+import type { AssistantMessage, Provider } from "../types.ts";
 import { createTheme, shouldUseColor, type Theme } from "./theme.ts";
+
+function finalAssistantText(message: AssistantMessage): string {
+  return message.content
+    .filter((b) => b.type === "text")
+    .map((b) => b.text)
+    .join("");
+}
 
 const MAX_RESULT_LINES = 20;
 
@@ -42,19 +49,19 @@ export type AgentRenderer = {
 
 export function createAgentRenderer(opts: RendererOptions): AgentRenderer {
   const theme = createTheme(opts.useColor ?? shouldUseColor());
-  let assistantBodyOpen = false;
+  let assistantHeaderOpen = false;
+  let streamedReplyThisTurn = false;
+  let turnVisibleText = "";
 
-  const openAssistantBody = () => {
-    if (assistantBodyOpen) return;
-    assistantBodyOpen = true;
-    process.stdout.write(
-      `${theme.assistantLabel("Assistant:")}${theme.reset} `,
-    );
+  const resetRunAssistant = () => {
+    assistantHeaderOpen = false;
+    streamedReplyThisTurn = false;
+    turnVisibleText = "";
   };
 
-  const closeAssistantBody = () => {
-    if (!assistantBodyOpen) return;
-    assistantBodyOpen = false;
+  const resetTurnAssistant = () => {
+    streamedReplyThisTurn = false;
+    turnVisibleText = "";
   };
 
   return {
@@ -62,12 +69,24 @@ export function createAgentRenderer(opts: RendererOptions): AgentRenderer {
 
     onEvent(event: AgentEvent) {
       switch (event.type) {
+        case "run_start":
+          resetRunAssistant();
+          break;
+        case "turn_start":
+          resetTurnAssistant();
+          break;
         case "text":
-          openAssistantBody();
+          if (!assistantHeaderOpen) {
+            process.stdout.write(
+              `${theme.assistantLabel("Assistant:")}${theme.reset} `,
+            );
+            assistantHeaderOpen = true;
+          }
           process.stdout.write(event.delta);
+          turnVisibleText += event.delta;
+          streamedReplyThisTurn = true;
           break;
         case "tool_start": {
-          closeAssistantBody();
           const args = redactForLogs(JSON.stringify(event.call.arguments));
           console.log(`\n${theme.labeledLine("tool-call", event.call.name)}`);
           console.log(theme.labeledLine("args", args));
@@ -87,10 +106,22 @@ export function createAgentRenderer(opts: RendererOptions): AgentRenderer {
           break;
         }
         case "turn_end": {
-          closeAssistantBody();
           const { usage, stopReason } = event.message;
+          if (stopReason !== "toolUse") {
+            if (!streamedReplyThisTurn) {
+              const reply = finalAssistantText(event.message);
+              if (reply) {
+                console.log(
+                  `${theme.assistantLabel("Assistant:")}${theme.reset} ${reply}`,
+                );
+              }
+            } else if (turnVisibleText && !turnVisibleText.endsWith("\n")) {
+              process.stdout.write("\n");
+            }
+          }
           const summary = `${opts.provider.name} · ${opts.model} · in ${usage.input} · out ${usage.output} · ${stopReason}`;
           console.log(`\n${theme.labeledLine("turn", summary)}`);
+          resetTurnAssistant();
           break;
         }
         case "message":

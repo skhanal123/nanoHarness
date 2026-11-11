@@ -6,12 +6,28 @@
 const SENSITIVE_ENV_KEY =
   /(?:API[_-]?KEY|_SECRET|SECRET[_A-Z]|_TOKEN|TOKEN|PASSWORD|AUTH|BEARER|PRIVATE[_-]?KEY)/i;
 
+/** Whether an env var name should not be forwarded to shell children (US-G16). */
+export function isSensitiveEnvKey(key: string): boolean {
+  return SENSITIVE_ENV_KEY.test(key) || /_KEY$/i.test(key);
+}
+
+/**
+ * Copy of the current process env with credentials stripped, for bash spawns (US-G16).
+ */
+export function envForShellChild(): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...process.env };
+  for (const key of Object.keys(env)) {
+    if (isSensitiveEnvKey(key)) delete env[key];
+  }
+  return env;
+}
+
 /** Env keys whose values should never appear verbatim in log output. */
 function collectEnvValuesToRedact(): string[] {
   const out: string[] = [];
   for (const [key, val] of Object.entries(process.env)) {
     if (!val || val.length < 8) continue;
-    if (SENSITIVE_ENV_KEY.test(key) || /_KEY$/i.test(key)) {
+    if (isSensitiveEnvKey(key)) {
       out.push(val);
     }
   }

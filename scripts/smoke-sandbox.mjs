@@ -12,6 +12,7 @@ const {
   buildLandlockArgv,
   getSandboxMode,
   parseWslListOutput,
+  pickWslDevDistro,
   planBashSpawn,
   setSandboxMode,
 } = await import(sandboxUrl);
@@ -51,6 +52,12 @@ if (onLinux) {
 
 const sample = parseWslListOutput("  NAME              STATE           VERSION\r\n* Ubuntu-24.04      Running         2\r\n");
 assert(sample.length === 1 && sample[0].name === "Ubuntu-24.04" && sample[0].default, "parseWslListOutput");
+
+const picked = pickWslDevDistro([
+  { name: "docker-desktop", version: 2, default: true },
+  { name: "Ubuntu-24.04", version: 2, default: false },
+]);
+assert(picked?.name === "Ubuntu-24.04", "pickWslDevDistro prefers dev distro over docker-desktop");
 
 const bwrapArgv = buildBwrapArgv("/usr/bin/bwrap", workspace, ["/bin/bash", "-c", command]);
 assert(bwrapArgv[0] === "/usr/bin/bwrap", "bwrap argv starts with executable");

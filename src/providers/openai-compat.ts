@@ -50,6 +50,7 @@ export function createOpenAICompat(name: string, baseURL: string, apiKey: string
       const calls: { id: string; name: string; args: string }[] = []; // slot = tool_calls[].index
       let usage: Usage = { input: 0, output: 0 };
       let stopReason: StopReason = "stop";
+      let toolStreamStarted = false;
       for await (const chunk of stream) {
         const choice = chunk.choices[0];
         if (choice?.delta?.content) {
@@ -57,6 +58,10 @@ export function createOpenAICompat(name: string, baseURL: string, apiKey: string
           yield { type: "text_delta", delta: choice.delta.content };
         }
         for (const tc of choice?.delta?.tool_calls ?? []) {
+          if (!toolStreamStarted) {
+            toolStreamStarted = true;
+            yield { type: "tool_use_stream_start" };
+          }
           // the first piece of a call brings id + name, later pieces only bring more arguments
           calls[tc.index] ??= { id: tc.id ?? `call_${tc.index}`, name: tc.function?.name ?? "", args: "" };
           calls[tc.index].args += tc.function?.arguments ?? "";

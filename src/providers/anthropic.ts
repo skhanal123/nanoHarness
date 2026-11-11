@@ -40,7 +40,6 @@ export function createAnthropic(): Provider {
           input_schema:t.parameters as Anthropic.Tool.InputSchema
         }))
       });
-      let text = "";
       const content:ContentBlock[]=[];
       let json="";
       for await (const event of stream) {
@@ -50,6 +49,7 @@ export function createAnthropic(): Provider {
           else if(b.type==="tool_use"){
             content.push({type:"toolCall",id:b.id,name:b.name,arguments:{}})
             json=""
+            yield { type: "tool_use_stream_start" };
           }
         } else if(event.type==="content_block_delta"){
           const block=content.at(-1);
@@ -63,13 +63,6 @@ export function createAnthropic(): Provider {
           const block=content.at(-1);
           if(block?.type==="toolCall") block.arguments=json?JSON.parse(json) :{};
         }
-        // if (
-        //   event.type === "content_block_delta" &&
-        //   event.delta.type === "text_delta"
-        // ) {
-        //     text+=event.delta.text;
-        //     yield{type:"text_delta", delta:event.delta.text};
-        // }
       }
       const final= await stream.finalMessage();
       const stopReason:StopReason = 

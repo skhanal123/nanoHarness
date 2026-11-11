@@ -83,10 +83,12 @@ export function pickWslDevDistro(distros = listWslDistros()): WslDistro | null {
     (d) => d.version === 2 && !SKIP_DISTRO_NAMES.has(d.name.toLowerCase()),
   );
   if (!candidates.length) return null;
-  for (const d of orderWslDevCandidates(candidates)) {
+  const ordered = orderWslDevCandidates(candidates);
+  for (const d of ordered) {
     if (isWslDistroResponsive(d.name)) return d;
   }
-  return null;
+  // Stopped distros often exceed the short probe; first invoke still starts WSL.
+  return ordered[0] ?? null;
 }
 
 export function winPathToWsl(distro: string, winPath: string): string | null {

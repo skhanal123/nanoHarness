@@ -25,6 +25,7 @@ export {
 
 let sandboxMode: SandboxMode = "none";
 let warnedNoSandbox = false;
+let notedSandboxActive = false;
 
 export function getSandboxMode(): SandboxMode {
   return sandboxMode;
@@ -33,12 +34,21 @@ export function getSandboxMode(): SandboxMode {
 export function setSandboxMode(mode: SandboxMode): void {
   sandboxMode = mode;
   warnedNoSandbox = false;
+  notedSandboxActive = false;
 }
 
 function warnNoSandbox(message: string): void {
   if (warnedNoSandbox) return;
   warnedNoSandbox = true;
   console.error(message);
+}
+
+/** One-line stderr when a kernel sandbox actually wraps bash (first use per session). */
+export function noteSandboxActive(plan: BashSpawnPlan): void {
+  if (!plan.sandboxed || !plan.backend || notedSandboxActive) return;
+  notedSandboxActive = true;
+  const via = plan.viaWsl ? ", WSL" : "";
+  console.error(`nhr: bash sandbox on (${plan.backend}${via}, workspace only).`);
 }
 
 /** Pick bwrap when both are available (plan: bwrap → landlock fallback). */
@@ -54,6 +64,7 @@ export type BashSpawnPlan = {
   args: string[];
   sandboxed: boolean;
   backend?: SandboxBackend;
+  viaWsl?: boolean;
 };
 
 function planLinuxSandbox(workspace: string, bashExecutable: string, command: string): BashSpawnPlan {
@@ -116,6 +127,7 @@ function planWin32Sandbox(bashExecutable: string, command: string, workspace: st
     args: buildWslArgv(distro.name, wrapped),
     sandboxed: true,
     backend: probe.backend,
+    viaWsl: true,
   };
 }
 
@@ -142,6 +154,12 @@ export function planBashSpawn(
 
   if (process.platform === "linux" && (sandboxMode === "auto" || sandboxMode === "wsl")) {
     return planLinuxSandbox(workspace, bashExecutable, command);
+  }
+
+  if (sandboxMode === "auto" || sandboxMode === "wsl") {
+    warnNoSandbox(
+      `nhr: --sandbox ${sandboxMode} but kernel sandbox is only available on Linux and Windows (via WSL); running bash without kernel sandbox.`,
+    );
   }
 
   return unsandboxed;

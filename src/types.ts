@@ -1,4 +1,3 @@
-import { StreamingFile } from "openai/uploads";
 import type { ToolKind } from "./tools/meta.ts";
 
 export type Usage = { input: number; output: number };
@@ -38,6 +37,7 @@ export type Tool = ToolDefinition & { kind: ToolKind };
 
 export type StreamEvent =
   | { type: "text_delta"; delta: string }
+  | { type: "tool_use_stream_start" }
   | { type: "done"; message: AssistantMessage };
 
 export type StreamOptions = {

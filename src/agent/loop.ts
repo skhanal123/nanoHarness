@@ -14,6 +14,8 @@ import type {
 import { toolKind } from "../tools/meta.ts";
 
 export type AgentEvent =
+  | { type: "run_start" }
+  | { type: "turn_start" }
   | { type: "text"; delta: string }
   | { type: "tool_start"; call: ToolCallBlock }
   | { type: "tool_end"; call: ToolCallBlock; result: string; isError: boolean }
@@ -53,13 +55,32 @@ export async function runAgent(opts: AgentOptions): Promise<void> {
     onEvent({ type: "message", message });
   };
 
+  onEvent({ type: "run_start" });
+
   for (let turn = 1; turn <= maxTurns; ++turn) {
+    onEvent({ type: "turn_start" });
     let assistant: AssistantMessage | undefined;
+    let sawToolStream = false;
+    /** One-chunk lag so a lone tool-turn preamble never prints before tool_use starts. */
+    let withheld: string | undefined;
     for await (const event of provider.stream({ messages, model, system, tools })) {
-      if (event.type === "text_delta") onEvent({ type: "text", delta: event.delta });
-      else assistant = event.message;
+      if (event.type === "tool_use_stream_start") {
+        withheld = undefined;
+        sawToolStream = true;
+        continue;
+      }
+      if (event.type === "text_delta") {
+        if (sawToolStream) continue;
+        if (withheld !== undefined) onEvent({ type: "text", delta: withheld });
+        withheld = event.delta;
+        continue;
+      }
+      assistant = event.message;
     }
     if (!assistant) throw new Error("nhr: model returned no assistant message");
+    if (assistant.stopReason !== "toolUse" && withheld !== undefined) {
+      onEvent({ type: "text", delta: withheld });
+    }
     push(assistant);
     onEvent({ type: "turn_end", message: assistant });
 

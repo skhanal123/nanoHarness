@@ -1,7 +1,8 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { delimiter, join } from "node:path";
-import { planBashSpawn } from "../sandbox/index.ts";
+import { envForShellChild } from "../config/redact.ts";
+import { noteSandboxActive, planBashSpawn } from "../sandbox/index.ts";
 import type { ToolDefinition } from "../types.ts";
 import { truncateTail } from "./truncate.ts";
 import { getWorkspaceRoot } from "./util.ts";
@@ -34,8 +35,10 @@ function runBash(command: string, timeoutMs: number): Promise<string> {
     const bash = findBash();
     const workspace = getWorkspaceRoot();
     const plan = planBashSpawn(workspace, bash, command);
+    noteSandboxActive(plan);
     const child = spawn(plan.file, plan.args, {
       cwd: workspace,
+      env: envForShellChild(),
       windowsHide: true,
     });
     let out = "";

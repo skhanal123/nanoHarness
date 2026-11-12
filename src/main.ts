@@ -15,8 +15,15 @@ import { setSandboxMode, type SandboxMode } from "./sandbox/index.ts";
 import { setWorkspaceRoot } from "./tools/util.ts";
 import { createAgentRenderer } from "./ui/renderer.ts";
 import { shouldUseColor } from "./ui/theme.ts";
+import { stateDbPathHint } from "./config/state-path.ts";
+import { getWorkspaceRoot } from "./tools/util.ts";
 import { runOneShot } from "./session/one-shot.ts";
 import { runRepl } from "./session/repl.ts";
+import {
+  createNoopSessionStore,
+  createSqliteSessionStore,
+  type SessionStore,
+} from "./session/store.ts";
 
 // Shell/CI env wins; optional user file and cwd `.env` fill gaps (see plan Phase B).
 loadEnv();
@@ -47,6 +54,8 @@ Options:
   --trust          One-shot only: allow bash without approval (dangerous; use only when you accept arbitrary shell)
   --sandbox        Shell confinement: auto (default with --profile full), none, or wsl (Windows: force WSL path)
   --bash-policy    Bash approval: auto (default with --profile full and --sandbox auto), prompt (always ask), or deny
+  --new-session    Interactive: start a fresh saved conversation instead of resuming the active one
+  --no-session-store  Interactive: do not read or write conversation history on disk
   -h, --help       Show this message
   --version        Print version number
 
@@ -57,7 +66,8 @@ Profiles:
 
 Interactive session:
   Run nhr in a terminal (TTY stdin) for multi-turn chat; use -p for one-shot scripts/CI.
-  Commands: /help, /clear (reset context), /exit or /quit; Ctrl+D also exits.
+  Commands: /help, /clear (reset context), /new (fresh saved thread), /exit or /quit; Ctrl+D also exits.
+  Up to five conversations per workspace are kept at ${stateDbPathHint()} (schema user_version 1).
   With --bash-policy auto and an active kernel sandbox, routine bash runs without a per-command y/N prompt.
   With --bash-policy prompt, each bash invocation asks for approval (y/N) before it runs.
   With --sandbox auto, bash uses bwrap or landlock-run on Linux, or the same wrappers inside WSL2 on Windows.
@@ -96,6 +106,8 @@ const { values } = parseArgs({
     trust: { type: "boolean", default: false },
     sandbox: { type: "string" },
     "bash-policy": { type: "string" },
+    "new-session": { type: "boolean", default: false },
+    "no-session-store": { type: "boolean", default: false },
   },
   allowPositionals: false,
   strict: true,
@@ -211,5 +223,27 @@ if (values.prompt) {
   process.exit(0);
 }
 
-await runRepl({ ...sessionOpts, useColor });
+let sessionStore: SessionStore;
+if (values["no-session-store"]) {
+  sessionStore = createNoopSessionStore();
+} else {
+  try {
+    sessionStore = createSqliteSessionStore();
+  } catch (e) {
+    console.error(`nhr: session store: ${e instanceof Error ? e.message : String(e)}`);
+    process.exit(1);
+  }
+}
+
+const workspace = getWorkspaceRoot();
+const session = values["new-session"]
+  ? sessionStore.startNewSession(workspace)
+  : sessionStore.openActiveSession(workspace);
+
+await runRepl({
+  ...sessionOpts,
+  useColor,
+  sessionStore,
+  session,
+});
 process.exit(0);

@@ -8,6 +8,8 @@ export type OneShotOptions = {
   tools: Tool[];
   prompt: string;
   onEvent: (event: AgentEvent) => void;
+  /** Optional workspace guide from `GUIDE.md` (US-H8). */
+  system?: string;
   /** Allow policy-prompted tools (e.g. bash) without interactive approval (US-G08). */
   trust?: boolean;
 };
@@ -18,6 +20,7 @@ export async function runOneShot(opts: OneShotOptions): Promise<void> {
   await runAgent({
     provider: opts.provider,
     model: opts.model,
+    system: opts.system,
     tools: opts.tools,
     messages,
     onEvent: opts.onEvent,

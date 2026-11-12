@@ -1,0 +1,11 @@
+# Project guide (example)
+
+## Coding standards
+
+- Follow standard coding and design pattern used in large scale production.
+- Follow DRY, SOLID, KISS principle
+
+## Constraints
+
+- Do not commit secrets or `.env` values.
+- Stay within the workspace for file tools unless the user asks otherwise.

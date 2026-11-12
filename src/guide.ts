@@ -1,0 +1,59 @@
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+
+export const GUIDE_FILE_NAME = "GUIDE.md";
+/** Byte cap for project guide (Phase H — US-H9). */
+export const GUIDE_MAX_BYTES = 32 * 1024;
+
+const DELIM_START = "<!-- nhr-project-guide -->";
+const DELIM_END = "<!-- /nhr-project-guide -->";
+
+export type ProjectGuideLoad = {
+  /** Delimited block for {@link runAgent} `system` when GUIDE.md exists and is non-empty. */
+  system?: string;
+  /** User-visible stderr message when content was truncated. */
+  warning?: string;
+};
+
+export function guideFilePath(workspaceRoot: string): string {
+  return join(workspaceRoot, GUIDE_FILE_NAME);
+}
+
+function truncateUtf8Bytes(buf: Buffer, maxBytes: number): string {
+  if (buf.length <= maxBytes) return buf.toString("utf8");
+  let end = maxBytes;
+  while (end > 0 && (buf[end]! & 0xc0) === 0x80) end--;
+  return buf.subarray(0, end).toString("utf8");
+}
+
+/** Load optional workspace `GUIDE.md` into a `system` string (US-H8, US-H9). */
+export function loadProjectGuide(workspaceRoot: string): ProjectGuideLoad {
+  const path = guideFilePath(workspaceRoot);
+  if (!existsSync(path)) return {};
+
+  let buf: Buffer;
+  try {
+    const stat = statSync(path);
+    if (!stat.isFile()) return {};
+    buf = readFileSync(path);
+  } catch {
+    return {};
+  }
+
+  const truncated = buf.length > GUIDE_MAX_BYTES;
+  const text = truncateUtf8Bytes(buf, GUIDE_MAX_BYTES).trim();
+  if (!text) return {};
+
+  const system = [
+    `Project instructions from ${GUIDE_FILE_NAME} (user-authored; follow when relevant):`,
+    DELIM_START,
+    text,
+    DELIM_END,
+  ].join("\n");
+
+  const warning = truncated
+    ? `nhr: ${GUIDE_FILE_NAME} is ${buf.length} bytes; using the first ${GUIDE_MAX_BYTES} bytes only.`
+    : undefined;
+
+  return { system, warning };
+}

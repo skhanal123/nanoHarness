@@ -12,6 +12,8 @@ export type ReplOptions = {
   provider: Provider;
   model: string;
   tools: Tool[];
+  /** Optional workspace guide from `GUIDE.md` (US-H8), applied each turn. */
+  system?: string;
   onEvent: AgentRenderer["onEvent"];
   renderer: AgentRenderer;
   onPolicyPrompt?: (request: PolicyRequest) => Promise<boolean>;
@@ -165,6 +167,7 @@ export async function runRepl(opts: ReplOptions): Promise<void> {
       try {
         await runAgent({
           ...opts,
+          system: opts.system,
           messages,
           onEvent: opts.onEvent,
           sessionMode: "repl",

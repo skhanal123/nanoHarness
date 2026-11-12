@@ -24,6 +24,7 @@ import {
   createSqliteSessionStore,
   type SessionStore,
 } from "./session/store.ts";
+import { loadProjectGuide } from "./guide.ts";
 
 // Shell/CI env wins; optional user file and cwd `.env` fill gaps (see plan Phase B).
 loadEnv();
@@ -51,6 +52,7 @@ Options:
   --profile        Tool profile: ${PROFILE_NAMES.join(", ")} (default: ${DEFAULT_TOOL_PROFILE})
   --no-bash        Never expose the bash tool (even with --profile full)
   --workspace      Workspace root for file tools (default: current working directory at startup)
+  Project guide: optional GUIDE.md at the workspace root is loaded into the agent system prompt (REPL and one-shot).
   --trust          One-shot only: allow bash without approval (dangerous; use only when you accept arbitrary shell)
   --sandbox        Shell confinement: auto (default with --profile full), none, or wsl (Windows: force WSL path)
   --bash-policy    Bash approval: auto (default with --profile full and --sandbox auto), prompt (always ask), or deny
@@ -206,10 +208,16 @@ const renderer = createAgentRenderer({
 
 const trust = Boolean(values.trust);
 
+const projectGuide = loadProjectGuide(getWorkspaceRoot());
+if (projectGuide.warning) {
+  console.error(projectGuide.warning);
+}
+
 const sessionOpts = {
   provider,
   model,
   tools: sessionTools,
+  system: projectGuide.system,
   onEvent: renderer.onEvent,
   renderer,
   trust,

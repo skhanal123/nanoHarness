@@ -21,7 +21,8 @@
   "files": [
     "dist",
     ".env.example",
-    "GUIDE.md.example"
+    "GUIDE.md.example",
+    "README.md"
   ],
   "dependencies": {
     "@anthropic-ai/sdk": "^0.131.0",

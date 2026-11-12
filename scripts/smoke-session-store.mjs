@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** Smoke tests for US-H1/H2 — session cap, list/resume by title and index or id. */
+/** Smoke tests for US-H1/H2/H5/H12 — session cap, list/resume, titles. */
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

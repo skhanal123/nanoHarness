@@ -22,6 +22,7 @@ import { runRepl } from "./session/repl.ts";
 import {
   createNoopSessionStore,
   createSqliteSessionStore,
+  SCHEMA_USER_VERSION,
   type SessionStore,
 } from "./session/store.ts";
 import { loadProjectGuide } from "./guide.ts";
@@ -69,8 +70,9 @@ Profiles:
 
 Interactive session:
   Run nhr in a terminal (TTY stdin) for multi-turn chat; use -p for one-shot scripts/CI.
-  Commands: /help, /clear (reset context), /sessions, /resume, /new (fresh saved thread), /exit or /quit; Ctrl+D also exits.
-  Up to five conversations per workspace are kept at ${stateDbPathHint()} (schema user_version 1).
+  Commands: /help, /clear (reset context), /sessions, /resume, /new, /title (rename thread), /exit or /quit; Ctrl+D also exits.
+  Up to five conversations per workspace at ${stateDbPathHint()} (SQLite PRAGMA user_version ${SCHEMA_USER_VERSION}).
+  Creating a sixth conversation removes the oldest saved thread (by last updated). See README.md for backup and upgrades.
   With --bash-policy auto and an active kernel sandbox, routine bash runs without a per-command y/N prompt.
   With --bash-policy prompt, each bash invocation asks for approval (y/N) before it runs.
   With --sandbox auto, bash uses bwrap or landlock-run on Linux, or the same wrappers inside WSL2 on Windows.

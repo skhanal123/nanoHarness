@@ -50,6 +50,7 @@ function replHelp(sessionStore?: SessionStore): void {
   /sessions       List saved conversations (title, id, last updated)
   /resume <n|id>  Switch to a saved conversation by list number or id
   /new            Start a new saved conversation (keeps up to 5 per workspace)
+  /title <text>   Rename the current saved conversation (shown in /sessions)
 `
     : "";
   console.log(`Commands:
@@ -131,6 +132,21 @@ export async function runRepl(opts: ReplOptions): Promise<void> {
           printSessionList(store, getWorkspaceRoot());
           continue;
         default:
+          if (trimmed.startsWith("/title")) {
+            if (!store?.enabled || !sessionId) {
+              console.log("Session store is disabled.\n");
+              continue;
+            }
+            const text = trimmed.slice("/title".length).trim();
+            if (!text) {
+              console.log("Usage: /title <text>\n");
+              continue;
+            }
+            store.setTitle(sessionId, text);
+            titled = true;
+            console.log("Session title updated.\n");
+            continue;
+          }
           if (trimmed.startsWith("/resume")) {
             if (!store?.enabled) {
               console.log("Session store is disabled.\n");

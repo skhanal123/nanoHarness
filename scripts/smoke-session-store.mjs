@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** Smoke tests for US-H1 — up to five saved conversations per workspace, resume, LRU eviction. */
+/** Smoke tests for US-H1/H2 — session cap, list/resume by title and index or id. */
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -87,6 +87,36 @@ try {
   );
 
   assert(SCHEMA_USER_VERSION === 1, "documented schema version");
+
+  const keptId = sessionIds[MAX_SESSIONS_PER_PROJECT];
+  store2.setTitle(keptId, "newest thread title");
+  const listA = store2.listSessions(workspaceA);
+  assert(listA.length === MAX_SESSIONS_PER_PROJECT, "list sessions returns rows");
+  const titledRow = listA.find((s) => s.id === keptId);
+  assert(titledRow?.title === "newest thread title", "list shows persisted title");
+  assert(
+    typeof titledRow?.updatedAt === "string" && titledRow.updatedAt.length > 0,
+    "list includes updatedAt",
+  );
+
+  const byIndex = store2.resumeSession(workspaceA, "1");
+  assert(byIndex?.sessionId === keptId, "resume by list index 1 (most recent)");
+  assert(
+    byIndex?.messages[0]?.content === `thread-${MAX_SESSIONS_PER_PROJECT}`,
+    "resume by index loads transcript",
+  );
+
+  const byId = store2.resumeSession(workspaceA, keptId);
+  assert(byId?.sessionId === keptId, "resume by full session id");
+
+  assert(
+    store2.resumeSession(workspaceA, "999") === null,
+    "resume rejects out-of-range index",
+  );
+  assert(
+    store2.resumeSession(workspaceA, "not-a-session") === null,
+    "resume rejects unknown target",
+  );
 
   store2.close();
 } finally {

@@ -31,6 +31,11 @@ export interface SessionStore {
     messages: Message[];
   };
   listSessions(workspaceRoot: string): SessionRow[];
+  /** Activate a saved session by 1-based list index or id (full or unique prefix). */
+  resumeSession(
+    workspaceRoot: string,
+    target: string,
+  ): { sessionId: string; messages: Message[] } | null;
   /** Replace on-disk messages with the in-memory transcript (e.g. after /clear). */
   replaceMessages(sessionId: string, messages: Message[]): void;
   /** Append messages written since `fromSeq` (normal turn persistence). */
@@ -160,6 +165,39 @@ function deactivateProjectSessions(db: DatabaseSync, projectId: string): void {
   ).run(projectId);
 }
 
+function sessionRowsForProject(
+  db: DatabaseSync,
+  projectId: string,
+): SessionRow[] {
+  return db
+    .prepare(
+      `SELECT id, title, updated_at AS updatedAt FROM sessions
+       WHERE project_id = ? ORDER BY updated_at DESC`,
+    )
+    .all(projectId) as SessionRow[];
+}
+
+function resolveSessionId(
+  rows: SessionRow[],
+  target: string,
+): string | undefined {
+  const t = target.trim();
+  if (!t) return undefined;
+  if (/^\d+$/.test(t)) {
+    const idx = Number.parseInt(t, 10);
+    if (idx < 1 || idx > rows.length) return undefined;
+    return rows[idx - 1]!.id;
+  }
+  const exact = rows.find((r) => r.id === t);
+  if (exact) return exact.id;
+  const lowered = t.toLowerCase();
+  const prefixMatches = rows.filter((r) =>
+    r.id.toLowerCase().startsWith(lowered),
+  );
+  if (prefixMatches.length === 1) return prefixMatches[0]!.id;
+  return undefined;
+}
+
 function createSessionRecord(
   db: DatabaseSync,
   projectId: string,
@@ -217,13 +255,19 @@ export function createSqliteSessionStore(dbPath = stateDbPath()): SessionStore {
 
     listSessions(workspaceRoot: string) {
       const projectId = projectKeyFromWorkspace(workspaceRoot);
-      const rows = db
-        .prepare(
-          `SELECT id, title, updated_at AS updatedAt FROM sessions
-           WHERE project_id = ? ORDER BY updated_at DESC`,
-        )
-        .all(projectId) as SessionRow[];
-      return rows;
+      return sessionRowsForProject(db, projectId);
+    },
+
+    resumeSession(workspaceRoot: string, target: string) {
+      const { id: projectId } = ensureProject(db, workspaceRoot);
+      const rows = sessionRowsForProject(db, projectId);
+      const sessionId = resolveSessionId(rows, target);
+      if (!sessionId) return null;
+      deactivateProjectSessions(db, projectId);
+      db.prepare(
+        `UPDATE sessions SET is_active = 1, updated_at = ? WHERE id = ?`,
+      ).run(nowIso(), sessionId);
+      return { sessionId, messages: loadMessages(db, sessionId) };
     },
 
     replaceMessages(sessionId: string, messages: Message[]) {
@@ -308,6 +352,7 @@ export function createNoopSessionStore(): SessionStore {
       return { sessionId: "", messages: [] };
     },
     listSessions: () => [],
+    resumeSession: () => null,
     replaceMessages: () => {},
     appendMessages: () => {},
     setTitle: () => {},

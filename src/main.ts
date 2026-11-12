@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { loadEnv, userEnvFileHint } from "./config/env.ts";
 import { getProvider, providerIds } from "./providers/index.ts";
-import type { Provider } from "./types.ts";
+import type { Message, Provider } from "./types.ts";
 import {
   DEFAULT_TOOL_PROFILE,
   isToolProfile,
@@ -55,6 +55,7 @@ Options:
   --sandbox        Shell confinement: auto (default with --profile full), none, or wsl (Windows: force WSL path)
   --bash-policy    Bash approval: auto (default with --profile full and --sandbox auto), prompt (always ask), or deny
   --new-session    Interactive: start a fresh saved conversation instead of resuming the active one
+  --resume <id|n>  Interactive: open a saved conversation by list index (with /sessions) or session id
   --no-session-store  Interactive: do not read or write conversation history on disk
   -h, --help       Show this message
   --version        Print version number
@@ -66,7 +67,7 @@ Profiles:
 
 Interactive session:
   Run nhr in a terminal (TTY stdin) for multi-turn chat; use -p for one-shot scripts/CI.
-  Commands: /help, /clear (reset context), /new (fresh saved thread), /exit or /quit; Ctrl+D also exits.
+  Commands: /help, /clear (reset context), /sessions, /resume, /new (fresh saved thread), /exit or /quit; Ctrl+D also exits.
   Up to five conversations per workspace are kept at ${stateDbPathHint()} (schema user_version 1).
   With --bash-policy auto and an active kernel sandbox, routine bash runs without a per-command y/N prompt.
   With --bash-policy prompt, each bash invocation asks for approval (y/N) before it runs.
@@ -107,6 +108,7 @@ const { values } = parseArgs({
     sandbox: { type: "string" },
     "bash-policy": { type: "string" },
     "new-session": { type: "boolean", default: false },
+    resume: { type: "string" },
     "no-session-store": { type: "boolean", default: false },
   },
   allowPositionals: false,
@@ -236,9 +238,23 @@ if (values["no-session-store"]) {
 }
 
 const workspace = getWorkspaceRoot();
-const session = values["new-session"]
-  ? sessionStore.startNewSession(workspace)
-  : sessionStore.openActiveSession(workspace);
+if (values.resume && values["new-session"]) {
+  console.error("nhr: --resume and --new-session cannot be used together");
+  process.exit(1);
+}
+let session: { sessionId: string; messages: Message[] };
+if (values.resume) {
+  const resumed = sessionStore.resumeSession(workspace, values.resume);
+  if (!resumed) {
+    console.error(`nhr: no saved session matches "${values.resume}"`);
+    process.exit(1);
+  }
+  session = resumed;
+} else if (values["new-session"]) {
+  session = sessionStore.startNewSession(workspace);
+} else {
+  session = sessionStore.openActiveSession(workspace);
+}
 
 await runRepl({
   ...sessionOpts,

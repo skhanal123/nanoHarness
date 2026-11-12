@@ -23,10 +23,31 @@ export type ReplOptions = {
   session?: { sessionId: string; messages: Message[] };
 };
 
+function shortSessionId(id: string): string {
+  return id.slice(0, 8);
+}
+
+function printSessionList(store: SessionStore, workspaceRoot: string): void {
+  const rows = store.listSessions(workspaceRoot);
+  if (rows.length === 0) {
+    console.log("No saved conversations for this workspace.\n");
+    return;
+  }
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i]!;
+    console.log(
+      `  ${i + 1}. ${row.title}  (${shortSessionId(row.id)})  ${row.updatedAt}`,
+    );
+  }
+  console.log("");
+}
+
 function replHelp(sessionStore?: SessionStore): void {
   const sessionLines = sessionStore?.enabled
     ? `
-  /new    Start a new saved conversation (keeps up to 5 per workspace)
+  /sessions       List saved conversations (title, id, last updated)
+  /resume <n|id>  Switch to a saved conversation by list number or id
+  /new            Start a new saved conversation (keeps up to 5 per workspace)
 `
     : "";
   console.log(`Commands:
@@ -100,7 +121,37 @@ export async function runRepl(opts: ReplOptions): Promise<void> {
             console.log("New conversation started.\n");
           }
           continue;
+        case "/sessions":
+          if (!store?.enabled) {
+            console.log("Session store is disabled.\n");
+            continue;
+          }
+          printSessionList(store, getWorkspaceRoot());
+          continue;
         default:
+          if (trimmed.startsWith("/resume")) {
+            if (!store?.enabled) {
+              console.log("Session store is disabled.\n");
+              continue;
+            }
+            const target = trimmed.slice("/resume".length).trim();
+            if (!target) {
+              console.log("Usage: /resume <list number|session id>\n");
+              continue;
+            }
+            const resumed = store.resumeSession(getWorkspaceRoot(), target);
+            if (!resumed) {
+              console.log(`No saved session matches "${target}".\n`);
+              continue;
+            }
+            sessionId = resumed.sessionId;
+            messages.length = 0;
+            messages.push(...resumed.messages);
+            replaceOnNextPersist = false;
+            titled = messages.some((m) => m.role === "user");
+            console.log("Resumed saved conversation.\n");
+            continue;
+          }
           break;
       }
 

@@ -12,7 +12,9 @@ Copy `.env.example` to `.env` or use the optional user env file (see `nhr --help
 
 ## Session database (interactive REPL)
 
-Interactive `nhr` (without `-p`) saves up to **five conversations per workspace** in a single SQLite file.
+Interactive `nhr` (without `-p`) **persists conversations by default**: up to **five saved threads per workspace** in a single SQLite file. Re-run `nhr` in the same workspace to resume the active conversation; use `--new-session`, `/new`, or `/resume` to switch threads.
+
+**Opt out of disk writes:** `nhr --no-session-store` opens a RAM-only REPL (no reads or writes to `state.db`). Session slash commands such as `/sessions` and `/new` have no effect in that mode.
 
 | Platform | Default path |
 |----------|----------------|

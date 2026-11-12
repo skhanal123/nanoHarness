@@ -7,6 +7,8 @@ import { createReplPolicyPrompt } from "./policy-prompt.ts";
 import type { SessionStore } from "./store.ts";
 import { getWorkspaceRoot } from "../tools/util.ts";
 import type { Message, Provider, Tool } from "../types.ts";
+import { createTheme, type Theme } from "../ui/theme.ts";
+import { DEFAULT_SESSION_TITLE } from "./store.ts";
 
 export type ReplOptions = {
   provider: Provider;
@@ -27,6 +29,21 @@ export type ReplOptions = {
 
 function shortSessionId(id: string): string {
   return id.slice(0, 8);
+}
+
+/** Dim session context line (US-H14): title plus short id, once per context change. */
+function printActiveSessionChrome(
+  store: SessionStore,
+  sessionId: string,
+  theme: Theme,
+  titleOverride?: string,
+): void {
+  const title =
+    titleOverride ??
+    store.getTitle(sessionId) ??
+    DEFAULT_SESSION_TITLE;
+  const value = `${title} (${shortSessionId(sessionId)})`;
+  console.log(`${theme.labeledLine("Session", value)}\n`);
 }
 
 function printSessionList(store: SessionStore, workspaceRoot: string): void {
@@ -77,13 +94,13 @@ export async function runRepl(opts: ReplOptions): Promise<void> {
     opts.onPolicyPrompt ??
     createReplPolicyPrompt(rl, { useColor: opts.useColor });
 
-  const persistNote =
-    store?.enabled && messages.length > 0
-      ? " Resuming saved conversation.\n"
-      : "";
+  const theme = createTheme(Boolean(opts.useColor));
   console.log(
-    `nanoHarness interactive (${opts.provider.name}, ${opts.model}).${persistNote} /help for commands, /exit or Ctrl+D to quit.\n`,
+    `nanoHarness interactive (${opts.provider.name}, ${opts.model}). /help for commands, /exit or Ctrl+D to quit.\n`,
   );
+  if (store?.enabled && sessionId && messages.length > 0) {
+    printActiveSessionChrome(store, sessionId, theme);
+  }
 
   try {
     for (;;) {
@@ -110,18 +127,16 @@ export async function runRepl(opts: ReplOptions): Promise<void> {
           replHelp(store);
           continue;
         case "/new":
-          if (!store?.enabled || !sessionId) {
-            console.log("Session store is disabled; /new has no effect. You might consider to enable it\n");
+          if (!store?.enabled) {
+            console.log("Session store is disabled.\n");
             continue;
           }
           {
             const fresh = store.startNewSession(getWorkspaceRoot());
             sessionId = fresh.sessionId;
             messages.length = 0;
-            messages.push(...fresh.messages);
             replaceOnNextPersist = false;
             titled = false;
-            console.log("New conversation started.\n");
           }
           continue;
         case "/sessions":
@@ -133,8 +148,14 @@ export async function runRepl(opts: ReplOptions): Promise<void> {
           continue;
         default:
           if (trimmed.startsWith("/title")) {
-            if (!store?.enabled || !sessionId) {
+            if (!store?.enabled) {
               console.log("Session store is disabled.\n");
+              continue;
+            }
+            if (!sessionId) {
+              console.log(
+                "No saved conversation yet — send a message first.\n",
+              );
               continue;
             }
             const text = trimmed.slice("/title".length).trim();
@@ -144,7 +165,7 @@ export async function runRepl(opts: ReplOptions): Promise<void> {
             }
             store.setTitle(sessionId, text);
             titled = true;
-            console.log("Session title updated.\n");
+            printActiveSessionChrome(store, sessionId, theme, text.slice(0, 72));
             continue;
           }
           if (trimmed.startsWith("/resume")) {
@@ -167,13 +188,17 @@ export async function runRepl(opts: ReplOptions): Promise<void> {
             messages.push(...resumed.messages);
             replaceOnNextPersist = false;
             titled = messages.some((m) => m.role === "user");
-            console.log("Resumed saved conversation.\n");
+            printActiveSessionChrome(store, sessionId, theme);
             continue;
           }
           break;
       }
 
-      if (store?.enabled && sessionId && !titled) {
+      if (store?.enabled && !sessionId) {
+        sessionId = store.beginSession(getWorkspaceRoot(), trimmed);
+        titled = true;
+        printActiveSessionChrome(store, sessionId, theme);
+      } else if (store?.enabled && sessionId && !titled) {
         store.maybeAutoTitle(sessionId, trimmed);
         titled = true;
       }

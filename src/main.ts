@@ -59,7 +59,7 @@ Options:
   --bash-policy    Bash approval: auto (default with --profile full and --sandbox auto), prompt (always ask), or deny
   --new-session    Interactive: start a fresh saved conversation instead of resuming the active one
   --resume <id|n>  Interactive: open a saved conversation by list index (with /sessions) or session id
-  --no-session-store  Interactive: do not read or write conversation history on disk
+  --no-session-store  Opt out of saving conversations (RAM-only REPL; persistence is on by default)
   -h, --help       Show this message
   --version        Print version number
 
@@ -70,6 +70,8 @@ Profiles:
 
 Interactive session:
   Run nhr in a terminal (TTY stdin) for multi-turn chat; use -p for one-shot scripts/CI.
+  Conversations persist by default (resume on next run in the same workspace). Pass --no-session-store
+  for a RAM-only REPL that does not read or write conversation history on disk.
   Commands: /help, /clear (reset context), /sessions, /resume, /new, /title (rename thread), /exit or /quit; Ctrl+D also exits.
   Up to five conversations per workspace at ${stateDbPathHint()} (SQLite PRAGMA user_version ${SCHEMA_USER_VERSION}).
   Creating a sixth conversation removes the oldest saved thread (by last updated). See README.md for backup and upgrades.

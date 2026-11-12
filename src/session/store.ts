@@ -20,16 +20,18 @@ export type SessionRow = {
 export interface SessionStore {
   readonly enabled: boolean;
   projectId(workspaceRoot: string): string;
-  /** Resume active session for project or create one; returns loaded transcript. */
+  /** Resume active session for project, or empty in-memory context if none (US-H15). */
   openActiveSession(workspaceRoot: string): {
     sessionId: string;
     messages: Message[];
   };
-  /** Start a new session (LRU-evicts oldest when a sixth is created). */
+  /** Clear active session on disk; defer new row until `beginSession` (US-H15). */
   startNewSession(workspaceRoot: string): {
     sessionId: string;
     messages: Message[];
   };
+  /** Create persisted session on first real user prompt; auto-title from line (US-H15). */
+  beginSession(workspaceRoot: string, firstUserLine: string): string;
   listSessions(workspaceRoot: string): SessionRow[];
   /** Activate a saved session by 1-based list index or id (full or unique prefix). */
   resumeSession(
@@ -41,6 +43,7 @@ export interface SessionStore {
   /** Append messages written since `fromSeq` (normal turn persistence). */
   appendMessages(sessionId: string, messages: Message[]): void;
   setTitle(sessionId: string, title: string): void;
+  getTitle(sessionId: string): string | null;
   maybeAutoTitle(sessionId: string, firstUserLine: string): void;
   touchSession(sessionId: string): void;
   close(): void;
@@ -233,11 +236,9 @@ export function createSqliteSessionStore(dbPath = stateDbPath()): SessionStore {
 
     openActiveSession(workspaceRoot: string) {
       const { id: projectId } = ensureProject(db, workspaceRoot);
-      let sessionId = getActiveSession(projectId)?.id;
+      const sessionId = getActiveSession(projectId)?.id;
       if (!sessionId) {
-        deactivateProjectSessions(db, projectId);
-        sessionId = createSessionRecord(db, projectId, true);
-        return { sessionId, messages: [] };
+        return { sessionId: "", messages: [] };
       }
       db.prepare(`UPDATE sessions SET updated_at = ? WHERE id = ?`).run(
         nowIso(),
@@ -249,8 +250,15 @@ export function createSqliteSessionStore(dbPath = stateDbPath()): SessionStore {
     startNewSession(workspaceRoot: string) {
       const { id: projectId } = ensureProject(db, workspaceRoot);
       deactivateProjectSessions(db, projectId);
+      return { sessionId: "", messages: [] };
+    },
+
+    beginSession(workspaceRoot: string, firstUserLine: string) {
+      const { id: projectId } = ensureProject(db, workspaceRoot);
+      deactivateProjectSessions(db, projectId);
       const sessionId = createSessionRecord(db, projectId, true);
-      return { sessionId, messages: [] };
+      store.maybeAutoTitle(sessionId, firstUserLine);
+      return sessionId;
     },
 
     listSessions(workspaceRoot: string) {
@@ -313,6 +321,13 @@ export function createSqliteSessionStore(dbPath = stateDbPath()): SessionStore {
       );
     },
 
+    getTitle(sessionId: string) {
+      const row = db
+        .prepare(`SELECT title FROM sessions WHERE id = ?`)
+        .get(sessionId) as { title: string } | undefined;
+      return row?.title ?? null;
+    },
+
     maybeAutoTitle(sessionId: string, firstUserLine: string) {
       const row = db
         .prepare(`SELECT title FROM sessions WHERE id = ?`)
@@ -340,7 +355,7 @@ export function createSqliteSessionStore(dbPath = stateDbPath()): SessionStore {
   return store;
 }
 
-/** RAM-only REPL — no disk writes (US-H7). */
+/** RAM-only REPL — no disk writes (US-H7, opt-out via `--no-session-store` / US-H13). */
 export function createNoopSessionStore(): SessionStore {
   return {
     enabled: false,
@@ -351,11 +366,13 @@ export function createNoopSessionStore(): SessionStore {
     startNewSession() {
       return { sessionId: "", messages: [] };
     },
+    beginSession: () => "",
     listSessions: () => [],
     resumeSession: () => null,
     replaceMessages: () => {},
     appendMessages: () => {},
     setTitle: () => {},
+    getTitle: () => null,
     maybeAutoTitle: () => {},
     touchSession: () => {},
     close: () => {},

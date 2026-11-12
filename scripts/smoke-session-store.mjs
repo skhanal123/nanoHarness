@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-/** Smoke tests for US-H1/H2/H5/H12 — session cap, list/resume, titles. */
+/** Smoke tests for US-H1/H2/H5/H12/H13/H15 — session cap, list/resume, titles, lazy create. */
 import { mkdtempSync, rmSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { dirname } from "node:path";
@@ -10,7 +11,11 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const storeModule = pathToFileURL(join(root, "dist/session/store.js")).href;
 const keyModule = pathToFileURL(join(root, "dist/session/project-key.js")).href;
 
-const { createSqliteSessionStore, SCHEMA_USER_VERSION } = await import(storeModule);
+const {
+  createSqliteSessionStore,
+  createNoopSessionStore,
+  SCHEMA_USER_VERSION,
+} = await import(storeModule);
 const { MAX_SESSIONS_PER_PROJECT, projectKeyFromWorkspace } = await import(keyModule);
 
 const failures = [];
@@ -24,6 +29,29 @@ const dbPath = join(tmpDir, "state.db");
 const workspaceA = join(tmpDir, "workspace-a");
 const workspaceB = join(tmpDir, "workspace-b");
 
+const cli = join(root, "dist/cli.js");
+const help = spawnSync(process.execPath, [cli, "--help"], {
+  encoding: "utf8",
+  env: { ...process.env, NO_COLOR: "1" },
+});
+assert(help.status === 0, "--help exits 0");
+assert(
+  help.stdout.includes("--no-session-store"),
+  "help documents --no-session-store",
+);
+assert(
+  help.stdout.includes("persist by default") ||
+    help.stdout.includes("persistence is on by default"),
+  "help states interactive persistence is default",
+);
+
+const noop = createNoopSessionStore();
+assert(!noop.enabled, "noop store reports disabled");
+const noopSession = noop.openActiveSession(workspaceA);
+assert(noopSession.sessionId === "", "noop store has empty session id");
+noop.appendMessages("ignored", [{ role: "user", content: "secret" }]);
+noop.close();
+
 try {
   const store = createSqliteSessionStore(dbPath);
 
@@ -36,24 +64,61 @@ try {
     "distinct workspaces → distinct project keys",
   );
 
-  const first = store.startNewSession(workspaceA);
-  store.appendMessages(first.sessionId, [
+  const lazyDb = join(tmpDir, "lazy.db");
+  const lazy = createSqliteSessionStore(lazyDb);
+  const emptyOpen = lazy.openActiveSession(workspaceA);
+  assert(emptyOpen.sessionId === "", "openActiveSession does not create session row");
+  assert(
+    lazy.listSessions(workspaceA).length === 0,
+    "no session rows after open with no active session",
+  );
+  lazy.startNewSession(workspaceA);
+  assert(
+    lazy.listSessions(workspaceA).length === 0,
+    "startNewSession does not insert row before first prompt",
+  );
+  const lazyId = lazy.beginSession(workspaceA, "first real prompt");
+  assert(lazy.listSessions(workspaceA).length === 1, "beginSession inserts on first prompt");
+  assert(
+    lazy.getTitle(lazyId) === "first real prompt",
+    "beginSession auto-titles from first line",
+  );
+  lazy.close();
+
+  const activeDb = join(tmpDir, "active.db");
+  const activeStore = createSqliteSessionStore(activeDb);
+  const olderId = activeStore.beginSession(workspaceA, "older");
+  activeStore.appendMessages(olderId, [{ role: "user", content: "older" }]);
+  const newerId = activeStore.beginSession(workspaceA, "newer");
+  activeStore.appendMessages(newerId, [{ role: "user", content: "newer" }]);
+  activeStore.close();
+  const activeStore2 = createSqliteSessionStore(activeDb);
+  const activeOpen = activeStore2.openActiveSession(workspaceA);
+  assert(
+    activeOpen.sessionId === newerId,
+    "openActiveSession resumes is_active session",
+  );
+  assert(activeOpen.messages[0]?.content === "newer", "active session transcript");
+  activeStore2.close();
+
+  const firstId = store.beginSession(workspaceA, "remember this thread");
+  store.appendMessages(firstId, [
     { role: "user", content: "remember this thread" },
   ]);
   store.close();
 
   const store2 = createSqliteSessionStore(dbPath);
   const resumed = store2.openActiveSession(workspaceA);
-  assert(resumed.sessionId === first.sessionId, "resumes active session id");
+  assert(resumed.sessionId === firstId, "resumes active session id");
   assert(resumed.messages.length === 1, "resumes message transcript");
   assert(
     resumed.messages[0].content === "remember this thread",
     "message payload round-trip",
   );
 
-  const sessionIds = [first.sessionId];
+  const sessionIds = [firstId];
   for (let i = 1; i < MAX_SESSIONS_PER_PROJECT + 1; i++) {
-    const { sessionId } = store2.startNewSession(workspaceA);
+    const sessionId = store2.beginSession(workspaceA, `thread-${i}`);
     sessionIds.push(sessionId);
     store2.appendMessages(sessionId, [
       { role: "user", content: `thread-${i}` },
@@ -71,16 +136,15 @@ try {
     "newest session kept",
   );
 
-  const projectB = store2.startNewSession(workspaceB);
+  const projectBId = store2.beginSession(workspaceB, "  fix   the   bug  ");
   const listB = store2.listSessions(workspaceB);
   assert(listB.length === 1, "separate workspace has independent session cap");
 
-  store2.maybeAutoTitle(projectB.sessionId, "  fix   the   bug  ");
   const titled = store2.listSessions(workspaceB)[0]?.title;
   assert(titled === "fix the bug", "auto-title from first user line");
 
-  store2.setTitle(projectB.sessionId, "Custom title");
-  store2.maybeAutoTitle(projectB.sessionId, "ignored");
+  store2.setTitle(projectBId, "Custom title");
+  store2.maybeAutoTitle(projectBId, "ignored");
   assert(
     store2.listSessions(workspaceB)[0]?.title === "Custom title",
     "auto-title skips when title already set",
@@ -90,6 +154,10 @@ try {
 
   const keptId = sessionIds[MAX_SESSIONS_PER_PROJECT];
   store2.setTitle(keptId, "newest thread title");
+  assert(
+    store2.getTitle(keptId) === "newest thread title",
+    "getTitle returns stored session title",
+  );
   const listA = store2.listSessions(workspaceA);
   assert(listA.length === MAX_SESSIONS_PER_PROJECT, "list sessions returns rows");
   const titledRow = listA.find((s) => s.id === keptId);

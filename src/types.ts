@@ -33,7 +33,20 @@ export type ToolDefinition = ToolSpec & {
   execute: (args: Record<string, unknown>) => Promise<string>;
 };
 
-export type Tool = ToolDefinition & { kind: ToolKind };
+/** Provenance for policy/logging/UI; not sent to model providers (ToolSpec fields only). */
+export type ToolSource = "builtin" | "mcp";
+
+export type Tool = ToolDefinition & {
+  kind: ToolKind;
+  source?: ToolSource;
+  /** Stable registry key; builtin tools keep short names for backward compatibility. */
+  qualifiedName?: string;
+};
+
+export type Toolset = {
+  tools: Tool[];
+  byQualifiedName: ReadonlyMap<string, Tool>;
+};
 
 export type StreamEvent =
   | { type: "text_delta"; delta: string }

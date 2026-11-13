@@ -7,9 +7,8 @@ import {
   DEFAULT_TOOL_PROFILE,
   isToolProfile,
   PROFILE_NAMES,
-  toolsForProfile,
-  withoutBash,
 } from "./tools/profiles.ts";
+import { buildToolset } from "./tools/registry.ts";
 import { defaultBashPolicyFor, setBashPolicyMode, type BashPolicyMode } from "./agent/bash-policy.ts";
 import { setSandboxMode, type SandboxMode } from "./sandbox/index.ts";
 import { setWorkspaceRoot } from "./tools/util.ts";
@@ -172,10 +171,10 @@ Run nhr --help for details.`);
 }
 let sessionTools;
 try {
-  sessionTools = toolsForProfile(profileArg);
-  if (values["no-bash"]) {
-    sessionTools = withoutBash(sessionTools);
-  }
+  ({ tools: sessionTools } = buildToolset({
+    profile: profileArg,
+    noBash: Boolean(values["no-bash"]),
+  }));
 } catch (e) {
   console.error(`nhr: ${e instanceof Error ? e.message : String(e)}`);
   process.exit(1);

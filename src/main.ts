@@ -9,6 +9,8 @@ import {
   PROFILE_NAMES,
 } from "./tools/profiles.ts";
 import { buildToolset } from "./tools/registry.ts";
+import { openMcpSession } from "./mcp/session.ts";
+import { projectMcpConfigHint } from "./mcp/paths.ts";
 import { defaultBashPolicyFor, setBashPolicyMode, type BashPolicyMode } from "./agent/bash-policy.ts";
 import { setSandboxMode, type SandboxMode } from "./sandbox/index.ts";
 import { setWorkspaceRoot } from "./tools/util.ts";
@@ -53,12 +55,14 @@ Options:
   --no-bash        Never expose the bash tool (even with --profile full)
   --workspace      Workspace root for file tools (default: current working directory at startup)
   Project guide: optional GUIDE.md at the workspace root is loaded into the agent system prompt (REPL and one-shot).
+  Team MCP: optional ${projectMcpConfigHint()} (mcpServers); legacy workspace .mcp.json still supported.
   --trust          One-shot only: allow bash without approval (dangerous; use only when you accept arbitrary shell)
   --sandbox        Shell confinement: auto (default with --profile full), none, or wsl (Windows: force WSL path)
   --bash-policy    Bash approval: auto (default with --profile full and --sandbox auto), prompt (always ask), or deny
   --new-session    Interactive: start a fresh saved conversation instead of resuming the active one
   --resume <id|n>  Interactive: open a saved conversation by list index (with /sessions) or session id
   --no-session-store  Opt out of saving conversations (RAM-only REPL; persistence is on by default)
+  --no-mcp         Do not load workspace MCP config or start MCP servers
   -h, --help       Show this message
   --version        Print version number
 
@@ -115,6 +119,7 @@ const { values } = parseArgs({
     "new-session": { type: "boolean", default: false },
     resume: { type: "string" },
     "no-session-store": { type: "boolean", default: false },
+    "no-mcp": { type: "boolean", default: false },
   },
   allowPositionals: false,
   strict: true,
@@ -169,13 +174,28 @@ if (!isToolProfile(profileArg)) {
 Run nhr --help for details.`);
   process.exit(1);
 }
+const workspace = getWorkspaceRoot();
+let mcpSession;
+try {
+  mcpSession = await openMcpSession({
+    workspaceRoot: workspace,
+    profile: profileArg,
+    noMcp: Boolean(values["no-mcp"]),
+  });
+} catch (e) {
+  console.error(`nhr: ${e instanceof Error ? e.message : String(e)}`);
+  process.exit(1);
+}
+
 let sessionTools;
 try {
   ({ tools: sessionTools } = buildToolset({
     profile: profileArg,
     noBash: Boolean(values["no-bash"]),
+    extensions: mcpSession.extensions,
   }));
 } catch (e) {
+  await mcpSession.shutdown();
   console.error(`nhr: ${e instanceof Error ? e.message : String(e)}`);
   process.exit(1);
 }
@@ -231,8 +251,10 @@ if (values.prompt) {
     await runOneShot({ ...sessionOpts, prompt: values.prompt });
   } catch (e) {
     console.error(`nhr: ${e instanceof Error ? e.message : String(e)}`);
+    await mcpSession.shutdown();
     process.exit(1);
   }
+  await mcpSession.shutdown();
   process.exit(0);
 }
 
@@ -244,13 +266,14 @@ if (values["no-session-store"]) {
     sessionStore = createSqliteSessionStore();
   } catch (e) {
     console.error(`nhr: session store: ${e instanceof Error ? e.message : String(e)}`);
+    await mcpSession.shutdown();
     process.exit(1);
   }
 }
 
-const workspace = getWorkspaceRoot();
 if (values.resume && values["new-session"]) {
   console.error("nhr: --resume and --new-session cannot be used together");
+  await mcpSession.shutdown();
   process.exit(1);
 }
 let session: { sessionId: string; messages: Message[] };
@@ -258,6 +281,7 @@ if (values.resume) {
   const resumed = sessionStore.resumeSession(workspace, values.resume);
   if (!resumed) {
     console.error(`nhr: no saved session matches "${values.resume}"`);
+    await mcpSession.shutdown();
     process.exit(1);
   }
   session = resumed;
@@ -267,10 +291,14 @@ if (values.resume) {
   session = sessionStore.openActiveSession(workspace);
 }
 
-await runRepl({
-  ...sessionOpts,
-  useColor,
-  sessionStore,
-  session,
-});
+try {
+  await runRepl({
+    ...sessionOpts,
+    useColor,
+    sessionStore,
+    session,
+  });
+} finally {
+  await mcpSession.shutdown();
+}
 process.exit(0);

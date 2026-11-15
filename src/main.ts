@@ -10,7 +10,7 @@ import {
 } from "./tools/profiles.ts";
 import { buildToolset } from "./tools/registry.ts";
 import { openMcpSession } from "./mcp/session.ts";
-import { projectMcpConfigHint } from "./mcp/paths.ts";
+import { projectMcpConfigHint, userMcpConfigPathHint } from "./mcp/paths.ts";
 import { defaultBashPolicyFor, setBashPolicyMode, type BashPolicyMode } from "./agent/bash-policy.ts";
 import { setSandboxMode, type SandboxMode } from "./sandbox/index.ts";
 import { setWorkspaceRoot } from "./tools/util.ts";
@@ -55,14 +55,14 @@ Options:
   --no-bash        Never expose the bash tool (even with --profile full)
   --workspace      Workspace root for file tools (default: current working directory at startup)
   Project guide: optional GUIDE.md at the workspace root is loaded into the agent system prompt (REPL and one-shot).
-  Team MCP: optional ${projectMcpConfigHint()} (mcpServers); legacy workspace .mcp.json still supported.
+  MCP: optional user ${userMcpConfigPathHint()} plus team ${projectMcpConfigHint()} (mcpServers); project names override user; legacy workspace .mcp.json still supported.
   --trust          One-shot only: allow bash without approval (dangerous; use only when you accept arbitrary shell)
   --sandbox        Shell confinement: auto (default with --profile full), none, or wsl (Windows: force WSL path)
   --bash-policy    Bash approval: auto (default with --profile full and --sandbox auto), prompt (always ask), or deny
   --new-session    Interactive: start a fresh saved conversation instead of resuming the active one
   --resume <id|n>  Interactive: open a saved conversation by list index (with /sessions) or session id
   --no-session-store  Opt out of saving conversations (RAM-only REPL; persistence is on by default)
-  --no-mcp         Do not load workspace MCP config or start MCP servers
+  --no-mcp         Do not load user or workspace MCP config or start MCP servers
   -h, --help       Show this message
   --version        Print version number
 

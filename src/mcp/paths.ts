@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { userStateDir } from "../config/state-path.ts";
 
 /** Project-local nanoHarness configuration root (skills, commands, MCP, etc.). */
 export const NANO_PROJECT_DIR = ".nano";
@@ -22,4 +23,17 @@ export function projectMcpPaths(workspaceRoot: string): {
     canonical: join(workspaceRoot, PROJECT_MCP_REL),
     legacy: join(workspaceRoot, LEGACY_ROOT_MCP_FILENAME),
   };
+}
+
+/** Optional user MCP config (US-I3); same directory family as session DB / state. */
+export function userMcpConfigPath(): string {
+  const override = process.env.NHR_USER_MCP_CONFIG;
+  if (override) return override;
+  return join(userStateDir(), "mcp.json");
+}
+
+export function userMcpConfigPathHint(): string {
+  return process.platform === "win32"
+    ? "%USERPROFILE%\\.nanoharness\\mcp.json"
+    : "~/.config/nanoharness/mcp.json";
 }

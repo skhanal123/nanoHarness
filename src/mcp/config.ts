@@ -3,6 +3,8 @@ import {
   LEGACY_ROOT_MCP_FILENAME,
   PROJECT_MCP_REL,
   projectMcpPaths,
+  userMcpConfigPath,
+  userMcpConfigPathHint,
 } from "./paths.ts";
 
 /** Single stdio MCP server entry (Cursor / Claude Code compatible). */
@@ -27,6 +29,21 @@ export type ResolvedProjectMcpConfig = {
   /** Absolute path to the file that was loaded. */
   path: string;
   source: ProjectMcpConfigSource;
+};
+
+export type ResolvedUserMcpConfig = {
+  config: McpConfigFile;
+  path: string;
+};
+
+export type McpConfigLayer = "user" | "project";
+
+export type ResolvedMcpConfig = {
+  config: McpConfigFile;
+  user: ResolvedUserMcpConfig | null;
+  project: ResolvedProjectMcpConfig | null;
+  /** Origin of each server name in the merged `mcpServers` (project wins on duplicates). */
+  serverOrigin: Record<string, McpConfigLayer>;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -110,6 +127,64 @@ export function resolveProjectMcpConfig(
     };
   }
   return null;
+}
+
+export function resolveUserMcpConfig(): ResolvedUserMcpConfig | null {
+  const path = userMcpConfigPath();
+  if (!existsSync(path)) return null;
+  const text = readFileSync(path, "utf8");
+  return {
+    config: parseMcpConfigJson(text, userMcpConfigPathHint()),
+    path,
+  };
+}
+
+/**
+ * Merge user- and project-level `mcpServers`. Project entries override user entries with the same name.
+ */
+export function mergeMcpConfigs(
+  user: McpConfigFile | null,
+  project: McpConfigFile | null,
+): McpConfigFile {
+  const mcpServers: Record<string, McpServerEntry> = {};
+  if (user) Object.assign(mcpServers, user.mcpServers);
+  if (project) Object.assign(mcpServers, project.mcpServers);
+  return { mcpServers };
+}
+
+/**
+ * Resolve effective MCP config: optional user file merged with workspace config (US-I3).
+ * Project servers shadow user servers by name.
+ */
+export function resolveMcpConfig(workspaceRoot: string): ResolvedMcpConfig | null {
+  const userResolved = resolveUserMcpConfig();
+  const projectResolved = resolveProjectMcpConfig(workspaceRoot);
+  const merged = mergeMcpConfigs(
+    userResolved?.config ?? null,
+    projectResolved?.config ?? null,
+  );
+  if (Object.keys(merged.mcpServers).length === 0) return null;
+
+  const serverOrigin: Record<string, McpConfigLayer> = {};
+  if (userResolved) {
+    for (const name of Object.keys(userResolved.config.mcpServers)) {
+      if (!(projectResolved && name in projectResolved.config.mcpServers)) {
+        serverOrigin[name] = "user";
+      }
+    }
+  }
+  if (projectResolved) {
+    for (const name of Object.keys(projectResolved.config.mcpServers)) {
+      serverOrigin[name] = "project";
+    }
+  }
+
+  return {
+    config: merged,
+    user: userResolved,
+    project: projectResolved,
+    serverOrigin,
+  };
 }
 
 /** @deprecated Prefer {@link resolveProjectMcpConfig}. */

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** Smoke tests for US-I2 — workspace MCP config (.nano/mcp/mcp.json + legacy root). */
+/** Smoke tests for US-I2 / US-I3 — workspace + user MCP config. */
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -12,7 +12,12 @@ const sessionModule = pathToFileURL(join(repoRoot, "dist/mcp/session.js")).href;
 const configModule = pathToFileURL(join(repoRoot, "dist/mcp/config.js")).href;
 const pathsModule = pathToFileURL(join(repoRoot, "dist/mcp/paths.js")).href;
 const { openMcpSession } = await import(sessionModule);
-const { resolveProjectMcpConfig, parseMcpConfigJson } = await import(configModule);
+const {
+  resolveProjectMcpConfig,
+  resolveMcpConfig,
+  mergeMcpConfigs,
+  parseMcpConfigJson,
+} = await import(configModule);
 const { PROJECT_MCP_REL } = await import(pathsModule);
 
 const fixtureServer = join(repoRoot, "fixtures/mcp-fixture-server.mjs");
@@ -106,5 +111,61 @@ await writeFile(
 );
 const bothResolved = resolveProjectMcpConfig(bothTmp);
 assert.equal(bothResolved?.source, "nano", ".nano config wins when both files exist");
+
+const emptyWs = await mkdtemp(join(tmpdir(), "nhr-mcp-user-only-"));
+const userMcpFile = join(tmpdir(), `nhr-user-mcp-${process.pid}.json`);
+await writeFile(userMcpFile, JSON.stringify(fixtureConfig));
+const prevUserMcp = process.env.NHR_USER_MCP_CONFIG;
+process.env.NHR_USER_MCP_CONFIG = userMcpFile;
+try {
+  const userOnly = resolveMcpConfig(emptyWs);
+  assert.ok(userOnly?.user, "user MCP file is loaded");
+  assert.equal(userOnly.serverOrigin.fixture, "user", "user-only server origin");
+
+  const userSession = await openMcpSession({
+    workspaceRoot: emptyWs,
+    profile: "full",
+    noMcp: false,
+  });
+  assert(
+    userSession.extensions.some((t) => t.qualifiedName === "mcp__fixture__ping"),
+    "user MCP applies with no project config",
+  );
+  await userSession.shutdown();
+
+  const shadowNano = join(emptyWs, ...PROJECT_MCP_REL.split(/[/\\]/));
+  await mkdir(dirname(shadowNano), { recursive: true });
+  await writeFile(
+    shadowNano,
+    JSON.stringify({
+      mcpServers: {
+        fixture: {
+          command: process.execPath,
+          args: [fixtureServer],
+        },
+      },
+    }),
+  );
+  const merged = resolveMcpConfig(emptyWs);
+  assert.equal(merged.serverOrigin.fixture, "project", "project shadows user server name");
+} finally {
+  if (prevUserMcp === undefined) delete process.env.NHR_USER_MCP_CONFIG;
+  else process.env.NHR_USER_MCP_CONFIG = prevUserMcp;
+}
+
+assert.deepEqual(
+  mergeMcpConfigs(
+    { mcpServers: { a: { command: "u" }, shared: { command: "user" } } },
+    { mcpServers: { shared: { command: "proj" }, b: { command: "p" } } },
+  ),
+  {
+    mcpServers: {
+      a: { command: "u" },
+      shared: { command: "proj" },
+      b: { command: "p" },
+    },
+  },
+  "merge keeps user-only and project overrides on name clash",
+);
 
 console.log("smoke-mcp: ok");

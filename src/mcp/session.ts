@@ -1,6 +1,6 @@
 import type { Tool } from "../types.ts";
 import type { ToolProfile } from "../tools/profiles.ts";
-import { resolveProjectMcpConfig } from "./config.ts";
+import { resolveMcpConfig } from "./config.ts";
 import {
   LEGACY_ROOT_MCP_FILENAME,
   projectMcpConfigHint,
@@ -25,7 +25,7 @@ const noopSession: McpSession = {
 };
 
 /**
- * Load workspace MCP config (`.nano/mcp/mcp.json` or legacy root `.mcp.json`) and start stdio servers (US-I2).
+ * Load user + workspace MCP config (US-I2, US-I3) and start stdio servers.
  */
 export async function openMcpSession(opts: {
   workspaceRoot: string;
@@ -34,12 +34,12 @@ export async function openMcpSession(opts: {
 }): Promise<McpSession> {
   if (opts.noMcp) return noopSession;
 
-  const resolved = resolveProjectMcpConfig(opts.workspaceRoot);
+  const resolved = resolveMcpConfig(opts.workspaceRoot);
   if (!resolved || Object.keys(resolved.config.mcpServers).length === 0) {
     return noopSession;
   }
 
-  if (resolved.source === "legacy-root") {
+  if (resolved.project?.source === "legacy-root") {
     console.error(
       `nhr: using legacy workspace ${LEGACY_ROOT_MCP_FILENAME}; prefer ${projectMcpConfigHint()}.`,
     );

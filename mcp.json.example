@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "example": {
+      "command": "node",
+      "args": ["./path/to/your-mcp-stdio-server.mjs"],
+      "env": {},
+      "cwd": "."
+    }
+  }
+}

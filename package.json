@@ -22,6 +22,7 @@
     "dist",
     ".env.example",
     "GUIDE.md.example",
+    "mcp.json.example",
     "README.md"
   ],
   "dependencies": {

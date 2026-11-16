@@ -55,7 +55,6 @@ Options:
   --no-bash        Never expose the bash tool (even with --profile full)
   --workspace      Workspace root for file tools (default: current working directory at startup)
   Project guide: optional GUIDE.md at the workspace root is loaded into the agent system prompt (REPL and one-shot).
-  MCP: optional user ${userMcpConfigPathHint()} plus team ${projectMcpConfigHint()} (mcpServers); project names override user; legacy workspace .mcp.json still supported.
   --trust          One-shot only: allow bash without approval (dangerous; use only when you accept arbitrary shell)
   --sandbox        Shell confinement: auto (default with --profile full), none, or wsl (Windows: force WSL path)
   --bash-policy    Bash approval: auto (default with --profile full and --sandbox auto), prompt (always ask), or deny
@@ -65,6 +64,17 @@ Options:
   --no-mcp         Do not load user or workspace MCP config or start MCP servers
   -h, --help       Show this message
   --version        Print version number
+
+MCP extensions (stdio):
+  No nanoHarness-specific plugin API — ship a standard MCP stdio server and list it under mcpServers.
+  Config (Cursor/Claude-compatible JSON): copy mcp.json.example from the package.
+    User:  ${userMcpConfigPathHint()}
+    Team:  <workspace>/${projectMcpConfigHint()} (preferred) or legacy <workspace>/.mcp.json
+  Project server names override the same name in the user file. Transport is stdio only in v1.
+  Tools appear to the model as mcp__<server>__<tool> (e.g. mcp__github__search_issues).
+  MCP servers run as separate child processes with their own filesystem and network access;
+  the workspace jail applies to built-in file tools, not to extension servers.
+  Authors: https://modelcontextprotocol.io/quickstart/server — see README “Add capabilities (MCP)”.
 
 Profiles:
   read-only        Lookup and read tools only (no write, edit, mkdir, bash) — suited for CI

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /** Smoke tests for US-I2 / US-I3 — workspace + user MCP config. */
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -166,6 +166,14 @@ assert.deepEqual(
     },
   },
   "merge keeps user-only and project overrides on name clash",
+);
+
+const exampleText = await readFile(join(repoRoot, "mcp.json.example"), "utf8");
+const exampleCfg = parseMcpConfigJson(exampleText, "mcp.json.example");
+assert.equal(
+  exampleCfg.mcpServers.example?.command,
+  "node",
+  "shipped mcp.json.example parses",
 );
 
 console.log("smoke-mcp: ok");

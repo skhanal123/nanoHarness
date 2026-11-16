@@ -1,5 +1,8 @@
 #!/usr/bin/env node
-/** In-repo stdio MCP server for smoke tests (US-I2 / US-I12). */
+/**
+ * Minimal stdio MCP server (US-I2 / US-I4 / US-I12).
+ * Use as a reference when authoring servers for `nhr`; see README “Add capabilities (MCP)”.
+ */
 import { McpServer } from "@modelcontextprotocol/server";
 import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 import * as z from "zod/v4";

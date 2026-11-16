@@ -38,6 +38,46 @@ nhr -p "Summarize the README" --provider anthropic
 | **Sandbox** | Optional `bwrap` / `landlock-run` on Linux; WSL2 path on Windows when `--sandbox auto` |
 | **Sessions** | Up to five saved threads per workspace in SQLite (opt out with `--no-session-store`) |
 | **Project guide** | Workspace `GUIDE.md` for team conventions and constraints |
+| **MCP extensions** | Optional stdio MCP servers via `mcpServers` config (no proprietary plugin API) |
+
+## Add capabilities (MCP)
+
+`nhr` does **not** load in-process plugins or a nanoHarness-specific SDK. To add tools, ship a normal **[Model Context Protocol](https://modelcontextprotocol.io/) stdio server** and point the CLI at it. The same server can be reused in Cursor, Claude Code, and other MCP hosts.
+
+### Capability authors (build a server)
+
+1. Implement an MCP server that speaks **stdio** (stdin/stdout JSON-RPC). The official walkthrough is the [MCP server quickstart](https://modelcontextprotocol.io/quickstart/server) (`@modelcontextprotocol/server` on Node 22+).
+2. Expose **workflow-level tools** (coarse, task-shaped actions), not thin wrappers around every HTTP endpoint — fewer tools with clear descriptions behave better in the agent loop.
+3. Set MCP **annotations** where they apply (`readOnlyHint`, `destructiveHint`, `openWorldHint`). `nhr` treats them as hints for policy and profiling; unknown tools default to conservative (mutating) behavior.
+4. Publish or install your server like any CLI (npm package, Python module, binary). Users reference `command`, `args`, optional `env`, and optional `cwd` in config — same shape as Cursor/Claude `mcpServers`.
+5. In-repo reference: [`fixtures/mcp-fixture-server.mjs`](fixtures/mcp-fixture-server.mjs) is a minimal Node stdio server used in smoke tests.
+
+There is no need to fork nanoHarness or link against its codebase.
+
+### Adopters (wire servers into `nhr`)
+
+Copy [`mcp.json.example`](mcp.json.example) and adjust paths:
+
+| Layer | Path |
+|-------|------|
+| **Team (committed)** | `<workspace>/.nano/mcp/mcp.json` (preferred) |
+| **Team (legacy)** | `<workspace>/.mcp.json` |
+| **User (personal)** | Windows: `%USERPROFILE%\.nanoharness\mcp.json` — macOS/Linux: `~/.config/nanoharness/mcp.json` |
+
+**Merge rules:** both files may define `mcpServers`. When the same server **name** exists in project and user config, the **project** entry wins. Override the user path with `NHR_USER_MCP_CONFIG`.
+
+On session start, `nhr` spawns each configured server, runs `tools/list`, and registers adapters. Tools are named `mcp__<server>__<tool>` in the model transcript and terminal output (for example `mcp__fixture__ping`). Child processes stop when you exit the REPL or the one-shot run finishes.
+
+| Flag / profile | Behavior |
+|--------------|----------|
+| **`--no-mcp`** | Never load config or start MCP servers (built-ins only). |
+| **`--profile read-only`** | Read/search-class MCP tools only; mutating MCP tools are not offered. |
+| **`--profile full`** | Typical choice when you want MCP plus bash. |
+| **One-shot (`-p`)** | High-risk MCP tools follow the same rules as bash: denied unless policy allows or you pass **`--trust`** (see `nhr --help`). |
+
+**Trust boundary:** MCP servers are **separate OS processes**. They are not confined by the harness workspace root unless the server itself enforces that. Only enable servers you trust, especially in repos with committed `.nano/mcp/mcp.json`.
+
+**CI:** With no MCP config and `--profile read-only`, one-shot runs see built-in read tools only.
 
 ## Architecture
 
@@ -98,6 +138,7 @@ flowchart TB
 | `src/agent/` | Multi-turn loop, tool execution, policy |
 | `src/providers/` | Model backends (streaming, tool-use) |
 | `src/tools/` | Tool definitions and profile sets |
+| `src/mcp/` | MCP config, stdio host, qualified tool adapters |
 | `src/session/` | REPL, one-shot, SQLite persistence, slash commands |
 | `src/sandbox/` | Linux and WSL sandbox spawn planning |
 | `src/config/` | Env loading, state DB path, redaction |

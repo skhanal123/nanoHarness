@@ -1,5 +1,6 @@
 import OpenAI from "openai";
 import type { ContentBlock, Message, Provider, StopReason, Usage } from "../types.ts";
+import { toolTranscriptName } from "../tools/transcript-name.ts";
 
 // our messages -> OpenAI's wire format
 function toOpenAI(messages: Message[]): OpenAI.ChatCompletionMessageParam[] {
@@ -42,7 +43,11 @@ export function createOpenAICompat(name: string, baseURL: string, apiKey: string
         tools: tools.length
           ? tools.map((t) => ({
               type: "function" as const,
-              function: { name: t.name, description: t.description, parameters: t.parameters },
+              function: {
+                name: toolTranscriptName(t),
+                description: t.description,
+                parameters: t.parameters,
+              },
             }))
           : undefined,
       });

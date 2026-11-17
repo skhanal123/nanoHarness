@@ -12,6 +12,7 @@ import type {
   ToolCallBlock,
 } from "../types.ts";
 import { toolKind } from "../tools/meta.ts";
+import { toolTranscriptName } from "../tools/transcript-name.ts";
 
 export type AgentEvent =
   | { type: "run_start" }
@@ -33,6 +34,8 @@ export type AgentOptions = {
   model: string;
   system?: string;
   tools: Tool[];
+  /** Registry map from {@link buildToolset}; resolves tool calls by qualified transcript name. */
+  toolsByQualifiedName?: ReadonlyMap<string, Tool>;
   messages: Message[];
   maxTurns?: number;
   onEvent: (event: AgentEvent) => void;
@@ -43,8 +46,23 @@ export type AgentOptions = {
   onPolicyPrompt?: (request: PolicyRequest) => Promise<boolean>;
 };
 
+function resolveTool(
+  callName: string,
+  tools: Tool[],
+  byQualifiedName?: ReadonlyMap<string, Tool>,
+): Tool | undefined {
+  if (byQualifiedName) {
+    const hit = byQualifiedName.get(callName);
+    if (hit) return hit;
+  }
+  return tools.find(
+    (t) => t.name === callName || toolTranscriptName(t) === callName,
+  );
+}
+
 export async function runAgent(opts: AgentOptions): Promise<void> {
   const { provider, model, system, tools, messages, onEvent } = opts;
+  const toolsByQualifiedName = opts.toolsByQualifiedName;
   const maxTurns = opts.maxTurns ?? 20;
   const sessionMode = opts.sessionMode ?? "one-shot";
   const trust = opts.trust ?? false;
@@ -93,7 +111,7 @@ export async function runAgent(opts: AgentOptions): Promise<void> {
       let isError = false;
 
       try {
-        const tool = tools.find((t) => t.name === call.name);
+        const tool = resolveTool(call.name, tools, toolsByQualifiedName);
         if (!tool) throw new Error(`unknown tool name: ${call.name}`);
 
         const kind = tool.kind ?? toolKind(tool.name);

@@ -6,6 +6,7 @@ export type OneShotOptions = {
   provider: Provider;
   model: string;
   tools: Tool[];
+  toolsByQualifiedName?: ReadonlyMap<string, Tool>;
   prompt: string;
   onEvent: (event: AgentEvent) => void;
   /** Optional workspace guide from `GUIDE.md` (US-H8). */
@@ -22,6 +23,7 @@ export async function runOneShot(opts: OneShotOptions): Promise<void> {
     model: opts.model,
     system: opts.system,
     tools: opts.tools,
+    toolsByQualifiedName: opts.toolsByQualifiedName,
     messages,
     onEvent: opts.onEvent,
     sessionMode: "one-shot",

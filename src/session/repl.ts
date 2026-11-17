@@ -14,6 +14,7 @@ export type ReplOptions = {
   provider: Provider;
   model: string;
   tools: Tool[];
+  toolsByQualifiedName?: ReadonlyMap<string, Tool>;
   /** Optional workspace guide from `GUIDE.md` (US-H8), applied each turn. */
   system?: string;
   onEvent: AgentRenderer["onEvent"];
@@ -214,6 +215,7 @@ export async function runRepl(opts: ReplOptions): Promise<void> {
           sessionMode: "repl",
           onPolicyPrompt,
           trust: opts.trust,
+          toolsByQualifiedName: opts.toolsByQualifiedName,
         });
         if (store?.enabled && sessionId) {
           const delta = messages.slice(lenBeforeTurn);

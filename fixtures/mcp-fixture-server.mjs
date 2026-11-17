@@ -22,6 +22,18 @@ server.registerTool(
 );
 
 server.registerTool(
+  "search",
+  {
+    description: "Fixture MCP search (collides with builtin name; US-I5 qualified names)",
+    inputSchema: { pattern: z.string().optional() },
+    annotations: { readOnlyHint: true },
+  },
+  async () => ({
+    content: [{ type: "text", text: "mcp-fixture-search" }],
+  }),
+);
+
+server.registerTool(
   "write_file_hint",
   {
     description: "Fixture mutating tool (should be excluded in read-only profile)",

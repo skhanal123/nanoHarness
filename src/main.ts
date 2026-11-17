@@ -198,8 +198,9 @@ try {
 }
 
 let sessionTools;
+let toolsByQualifiedName;
 try {
-  ({ tools: sessionTools } = buildToolset({
+  ({ tools: sessionTools, byQualifiedName: toolsByQualifiedName } = buildToolset({
     profile: profileArg,
     noBash: Boolean(values["no-bash"]),
     extensions: mcpSession.extensions,
@@ -250,6 +251,7 @@ const sessionOpts = {
   provider,
   model,
   tools: sessionTools,
+  toolsByQualifiedName,
   system: projectGuide.system,
   onEvent: renderer.onEvent,
   renderer,

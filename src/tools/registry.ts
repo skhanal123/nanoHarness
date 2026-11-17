@@ -4,6 +4,7 @@ import {
   withoutBash,
   type ToolProfile,
 } from "./profiles.ts";
+import { assertExtensionTranscriptName } from "./transcript-name.ts";
 
 export type BuildToolsetOptions = {
   profile: ToolProfile;
@@ -40,6 +41,7 @@ function assertExtensionTool(tool: Tool): void {
       `nhr: extension tool name must match qualifiedName (got "${tool.name}" vs "${tool.qualifiedName}")`,
     );
   }
+  assertExtensionTranscriptName(tool.qualifiedName);
 }
 
 /**

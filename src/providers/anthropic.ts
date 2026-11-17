@@ -1,5 +1,14 @@
 import Anthropic from "@anthropic-ai/sdk";
-import type { Provider, StreamOptions, StopReason, Message, ContentBlock } from "../types.ts";
+import type { Provider, StreamOptions, StopReason, Message, ContentBlock, ToolSpec } from "../types.ts";
+import { toolTranscriptName } from "../tools/transcript-name.ts";
+
+function toProviderTool(t: ToolSpec) {
+  return {
+    name: toolTranscriptName(t),
+    description: t.description,
+    input_schema: t.parameters as Anthropic.Tool.InputSchema,
+  };
+}
 
 
 function toAnthropic(messages: Message[]): Anthropic.MessageParam[] {
@@ -34,11 +43,7 @@ export function createAnthropic(): Provider {
         max_tokens: 4096,
         system,
         messages: toAnthropic(messages),
-        tools:tools.map((t)=>({
-          name:t.name,
-          description:t.description,
-          input_schema:t.parameters as Anthropic.Tool.InputSchema
-        }))
+        tools: tools.map(toProviderTool),
       });
       const content:ContentBlock[]=[];
       let json="";

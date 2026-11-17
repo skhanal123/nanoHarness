@@ -90,6 +90,7 @@ Interactive session:
   Creating a sixth conversation removes the oldest saved thread (by last updated). See README.md for backup and upgrades.
   With --bash-policy auto and an active kernel sandbox, routine bash runs without a per-command y/N prompt.
   With --bash-policy prompt, each bash invocation asks for approval (y/N) before it runs.
+  Mutating and open-network MCP tools always ask for approval (y/N) in the REPL.
   With --sandbox auto, bash uses bwrap or landlock-run on Linux, or the same wrappers inside WSL2 on Windows.
   If WSL or sandbox helpers are missing, bash falls back to an approval prompt (auto) or deny in one-shot unless --trust.
 

@@ -77,6 +77,7 @@ function replHelp(sessionStore?: SessionStore): void {
   /exit   Quit (Ctrl+D also exits)${sessionLines}
   With --bash-policy prompt, bash runs only after you approve at the prompt (y/N).
   With --bash-policy auto and kernel sandbox active, routine bash runs without per-command approval.
+  Mutating or open-network MCP tools always ask for approval in the REPL (y/N), like bash under --bash-policy prompt.
 `);
 }
 

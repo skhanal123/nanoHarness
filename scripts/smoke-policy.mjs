@@ -82,6 +82,54 @@ const replNoHandler = await resolvePolicyDecision(
 );
 assert(replNoHandler.resolved === "skip" && replNoHandler.outcome === "denied", "REPL without handler denies");
 
+const mcpWriteReq = {
+  toolName: "mcp__fixture__write_file_hint",
+  qualifiedName: "mcp__fixture__write_file_hint",
+  source: "mcp",
+  kind: "write",
+  arguments: { path: "x.txt" },
+  sessionMode: "repl",
+  trust: false,
+};
+
+const mcpReadReq = {
+  toolName: "mcp__fixture__ping",
+  qualifiedName: "mcp__fixture__ping",
+  source: "mcp",
+  kind: "read",
+  arguments: {},
+  sessionMode: "repl",
+  trust: false,
+};
+
+const mcpOpenWorldReq = {
+  ...mcpReadReq,
+  toolName: "mcp__fixture__fetch",
+  mcpOpenWorld: true,
+};
+
+assert(defaultPolicyEvaluator(mcpWriteReq).action === "prompt", "mutating MCP → prompt");
+assert(defaultPolicyEvaluator(mcpReadReq).action === "allow", "read-only MCP → allow");
+assert(defaultPolicyEvaluator(mcpOpenWorldReq).action === "prompt", "open-world MCP → prompt");
+
+const mcpOneShot = { ...mcpWriteReq, sessionMode: "one-shot" };
+const mcpOneShotDeny = await resolvePolicyDecision(
+  defaultPolicyEvaluator(mcpWriteReq),
+  mcpOneShot,
+  { trust: false },
+);
+assert(
+  mcpOneShotDeny.resolved === "skip" && mcpOneShotDeny.outcome === "denied",
+  "one-shot mutating MCP fails closed",
+);
+
+const mcpReplApproved = await resolvePolicyDecision(
+  defaultPolicyEvaluator(mcpWriteReq),
+  mcpWriteReq,
+  { trust: false, onPrompt: async () => true },
+);
+assert(mcpReplApproved.resolved === "execute", "REPL approval runs mutating MCP");
+
 if (failures.length) {
   console.error("smoke-policy failures:");
   for (const f of failures) console.error(`  - ${f}`);

@@ -121,6 +121,9 @@ export async function runAgent(opts: AgentOptions): Promise<void> {
           arguments: call.arguments,
           sessionMode,
           trust,
+          source: tool.source,
+          qualifiedName: tool.qualifiedName,
+          mcpOpenWorld: tool.mcpOpenWorld,
         };
         const decision = evaluatePolicy(policyRequest);
         const resolution = await resolvePolicyDecision(decision, policyRequest, {

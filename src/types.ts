@@ -41,6 +41,8 @@ export type Tool = ToolDefinition & {
   source?: ToolSource;
   /** Stable registry key; builtin tools keep short names for backward compatibility. */
   qualifiedName?: string;
+  /** MCP `openWorldHint` — used by policy for network-oriented approval (US-I8). */
+  mcpOpenWorld?: boolean;
 };
 
 export type Toolset = {

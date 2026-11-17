@@ -1,5 +1,7 @@
 import { evaluateShellPolicy } from "./bash-policy.ts";
+import { evaluateMcpToolPolicy } from "../mcp/policy.ts";
 import type { ToolKind } from "../tools/meta.ts";
+import type { ToolSource } from "../types.ts";
 
 /** Outcome of a policy evaluator before any user prompt (--trust is applied in resolvePolicy). */
 export type PolicyDecision =
@@ -13,6 +15,10 @@ export type PolicyRequest = {
   arguments: Record<string, unknown>;
   sessionMode: "repl" | "one-shot";
   trust: boolean;
+  source?: ToolSource;
+  qualifiedName?: string;
+  /** From MCP `openWorldHint` when the tool may reach external networks (US-I8). */
+  mcpOpenWorld?: boolean;
 };
 
 /** Pluggable hook — P1-full can replace this with rules-file evaluation. */
@@ -26,6 +32,8 @@ export const defaultPolicyEvaluator: PolicyEvaluator = (request) => {
         : String(request.arguments.command ?? "");
     return evaluateShellPolicy(command);
   }
+  const mcpDecision = evaluateMcpToolPolicy(request);
+  if (mcpDecision) return mcpDecision;
   return { action: "allow" };
 };
 

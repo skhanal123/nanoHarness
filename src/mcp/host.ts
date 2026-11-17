@@ -96,6 +96,7 @@ async function toolsFromServer(
       qualifiedName,
       source: "mcp",
       kind,
+      mcpOpenWorld: spec.annotations?.openWorldHint === true,
       description: spec.description ?? `MCP tool ${spec.name} (${managed.name})`,
       parameters,
       execute: async (args) => {

@@ -55,7 +55,7 @@ Options:
   --no-bash        Never expose the bash tool (even with --profile full)
   --workspace      Workspace root for file tools (default: current working directory at startup)
   Project guide: optional GUIDE.md at the workspace root is loaded into the agent system prompt (REPL and one-shot).
-  --trust          One-shot only: allow bash without approval (dangerous; use only when you accept arbitrary shell)
+  --trust          One-shot only: allow tools that would prompt in the REPL (bash, mutating/open-network MCP)
   --sandbox        Shell confinement: auto (default with --profile full), none, or wsl (Windows: force WSL path)
   --bash-policy    Bash approval: auto (default with --profile full and --sandbox auto), prompt (always ask), or deny
   --new-session    Interactive: start a fresh saved conversation instead of resuming the active one
@@ -94,9 +94,10 @@ Interactive session:
   With --sandbox auto, bash uses bwrap or landlock-run on Linux, or the same wrappers inside WSL2 on Windows.
   If WSL or sandbox helpers are missing, bash falls back to an approval prompt (auto) or deny in one-shot unless --trust.
 
-One-shot and shell:
-  In -p mode, bash (and any future prompted tools) are denied without hanging for input.
-  Pass --trust only if you intentionally allow shell in CI or scripts without a human prompt.
+One-shot and policy:
+  In -p mode, tools that would prompt in the REPL (bash when not auto-allowed, mutating MCP, open-network MCP)
+  are denied without hanging for input — same fail-closed contract as shell.
+  Pass --trust only if you intentionally allow those tools in CI or scripts without a human prompt.
 
 Environment:
   Precedence: shell/CI (highest), then optional user file (${userEnvFileHint()}),
@@ -310,6 +311,7 @@ try {
     useColor,
     sessionStore,
     session,
+    onShutdown: () => mcpSession.shutdown(),
   });
 } finally {
   await mcpSession.shutdown();

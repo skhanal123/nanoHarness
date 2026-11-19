@@ -10,17 +10,21 @@ import {
   type McpHostSession,
   type McpServerWireInfo,
 } from "./host.ts";
+import { attachMcpExitHooks } from "./lifecycle.ts";
 
 export type McpSession = {
   extensions: Tool[];
   /** Negotiated MCP protocol revision per connected server (when startup succeeded). */
   servers: McpServerWireInfo[];
+  /** Stdio MCP child PIDs while the session is open (US-I11 smoke / diagnostics). */
+  childPids: number[];
   shutdown: () => Promise<void>;
 };
 
 const noopSession: McpSession = {
   extensions: [],
   servers: [],
+  childPids: [],
   shutdown: async () => {},
 };
 
@@ -58,9 +62,22 @@ export async function openMcpSession(opts: {
     );
   }
 
+  let tornDown = false;
+  let detachExitHooks = () => {};
+  const shutdown = async () => {
+    if (tornDown) return;
+    tornDown = true;
+    detachExitHooks();
+    await host.shutdown();
+  };
+  if (host.childPids.length > 0) {
+    detachExitHooks = attachMcpExitHooks(shutdown);
+  }
+
   return {
     extensions: host.tools,
     servers: host.servers,
-    shutdown: host.shutdown,
+    childPids: host.childPids,
+    shutdown,
   };
 }

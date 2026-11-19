@@ -26,6 +26,8 @@ export type ReplOptions = {
   sessionStore?: SessionStore;
   /** Initial transcript and active session id when persistence is enabled. */
   session?: { sessionId: string; messages: Message[] };
+  /** Tear down MCP stdio children when the REPL loop ends (US-I11). */
+  onShutdown?: () => void | Promise<void>;
 };
 
 function shortSessionId(id: string): string {
@@ -237,6 +239,7 @@ export async function runRepl(opts: ReplOptions): Promise<void> {
     }
   } finally {
     rl.close();
+    await opts.onShutdown?.();
     store?.close();
   }
 }

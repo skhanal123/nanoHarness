@@ -31,7 +31,11 @@ assert(help.status === 0, "--help exits 0");
 assert(help.stdout.includes('nhr -p "'), "help documents one-shot -p");
 assert(help.stdout.includes("/exit"), "help documents interactive exit controls");
 assert(help.stdout.includes("/clear"), "help documents /clear");
-assert(help.stdout.includes("--trust"), "help documents --trust for one-shot shell");
+assert(help.stdout.includes("--trust"), "help documents --trust for one-shot");
+assert(
+  help.stdout.includes("open-network MCP") || help.stdout.includes("mutating MCP"),
+  "help documents one-shot MCP policy (US-I9)",
+);
 
 const trustNoPrompt = run(["--trust"]);
 assert(trustNoPrompt.status === 1, "--trust without -p exits 1");

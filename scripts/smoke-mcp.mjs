@@ -64,7 +64,18 @@ assert(
   full.servers.find((s) => s.name === "fixture")?.protocolEra === "legacy",
   "legacy fixture server uses initialize-era protocol",
 );
+assert(full.childPids.length > 0, "MCP host records child PIDs");
+for (const pid of full.childPids) {
+  process.kill(pid, 0);
+}
 await full.shutdown();
+for (const pid of full.childPids) {
+  assert.throws(
+    () => process.kill(pid, 0),
+    (e) => e?.code === "ESRCH" || e?.code === "EPERM",
+    "MCP child exits after shutdown (US-I11)",
+  );
+}
 
 const readOnly = await openMcpSession({
   workspaceRoot: tmp,

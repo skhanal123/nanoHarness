@@ -114,6 +114,8 @@ async function toolsFromServer(
 export type McpHostSession = {
   tools: Tool[];
   servers: McpServerWireInfo[];
+  /** Child PIDs for connected stdio servers (empty after {@link shutdown}). */
+  childPids: number[];
   shutdown: () => Promise<void>;
 };
 
@@ -145,7 +147,10 @@ export async function startMcpHost(opts: {
     console.error(`nhr: ${line}`);
   }
 
+  let stopped = false;
   const shutdown = async () => {
+    if (stopped) return;
+    stopped = true;
     for (const s of servers) {
       try {
         await s.client.close();
@@ -160,11 +165,15 @@ export async function startMcpHost(opts: {
     }
   };
 
+  const childPids = servers
+    .map((s) => s.transport.pid)
+    .filter((pid): pid is number => typeof pid === "number");
+
   const wireInfo: McpServerWireInfo[] = servers.map((s) => ({
     name: s.name,
     protocolVersion: s.protocolVersion,
     protocolEra: s.protocolEra,
   }));
 
-  return { tools, servers: wireInfo, shutdown };
+  return { tools, servers: wireInfo, childPids, shutdown };
 }

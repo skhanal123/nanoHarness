@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** Smoke tests for US-I2 / US-I3 — workspace + user MCP config. */
+/** Smoke tests for US-I2 / US-I3 — workspace + user MCP config (US-I12: smoke-mcp-fixture.mjs). */
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";

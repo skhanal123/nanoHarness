@@ -8,9 +8,12 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const assembleModule = pathToFileURL(join(root, "dist/prompt/assemble.js")).href;
+const handoffModule = pathToFileURL(join(root, "dist/prompt/handoff.js")).href;
 const guideModule = pathToFileURL(join(root, "dist/guide.js")).href;
 
-const { assemblePrompt, DEFAULT_ROLE_ID, PROMPT_VERSION } = await import(assembleModule);
+const { assemblePrompt, DEFAULT_ROLE_ID, PROMPT_VERSION, SHIPPED_ROLE_IDS, roleCardText } =
+  await import(assembleModule);
+const { HANDOFF_PACKET_VERSION } = await import(handoffModule);
 const { loadProjectGuide, GUIDE_DELIM_START } = await import(guideModule);
 
 const failures = [];
@@ -34,7 +37,15 @@ const baseOpts = {
 
 const noGuide = assemblePrompt(baseOpts);
 assert(noGuide.system.includes("nanoHarness agent kernel"), "kernel present without GUIDE.md");
+assert(noGuide.system.includes("role-neutral"), "kernel documents role-neutral L0 (US-J4)");
+const kernelSection = noGuide.system.split("<!-- nhr-role-card -->")[0] ?? "";
+assert(
+  !kernelSection.includes("primary coding agent"),
+  "worker persona stays in role card, not kernel (US-J4)",
+);
 assert(noGuide.system.includes("## Instruction precedence"), "precedence in kernel");
+assert(SHIPPED_ROLE_IDS.includes("default"), "default role id registered");
+assert(roleCardText("default").includes("primary coding agent"), "default role card loadable");
 assert(noGuide.system.includes("Untrusted project material"), "untrusted GUIDE clause in kernel");
 assert(noGuide.system.includes("Project guide scope"), "GUIDE scope section in kernel (US-J2)");
 assert(noGuide.system.includes("<!-- nhr-runtime-manifest -->"), "manifest delimiter present");
@@ -94,6 +105,8 @@ assert(
   "help states GUIDE does not override harness enforcement",
 );
 assert(help.stdout.includes("Tool descriptions"), "help mentions tool descriptions vs GUIDE");
+
+assert(typeof HANDOFF_PACKET_VERSION === "string" && HANDOFF_PACKET_VERSION.startsWith("nhr-handoff/"), "handoff packet version (US-J4)");
 
 if (failures.length) {
   console.error("smoke-prompt failures:");

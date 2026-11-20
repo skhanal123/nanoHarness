@@ -41,16 +41,37 @@ function readShippedPrompt(relativePath: string): string {
 }
 
 let kernelCache: string | undefined;
-let defaultRoleCache: string | undefined;
+
+/** Shipped role cards keyed by id (extend for orchestrator / US-J5). */
+export const SHIPPED_ROLE_IDS = ["default"] as const;
+export type ShippedRoleId = (typeof SHIPPED_ROLE_IDS)[number];
+
+const ROLE_RELATIVE_PATH: Record<ShippedRoleId, string> = {
+  default: join("roles", "default.md"),
+};
+
+const roleCardCache = new Map<string, string>();
 
 function kernelText(): string {
   kernelCache ??= readShippedPrompt("kernel.md");
   return kernelCache;
 }
 
-function defaultRoleText(): string {
-  defaultRoleCache ??= readShippedPrompt(join("roles", "default.md"));
-  return defaultRoleCache;
+export function roleCardText(roleId: string = DEFAULT_ROLE_ID): string {
+  const relative = ROLE_RELATIVE_PATH[roleId as ShippedRoleId];
+  if (!relative) {
+    throw new Error(`Unknown role card id: ${roleId}`);
+  }
+  let text = roleCardCache.get(roleId);
+  if (!text) {
+    text = readShippedPrompt(relative);
+    roleCardCache.set(roleId, text);
+  }
+  return text;
+}
+
+function formatRoleCardSection(roleId: string): string {
+  return [ROLE_START, roleCardText(roleId)].join("\n");
 }
 
 function formatManifestLines(opts: AssemblePromptOpts): string[] {
@@ -102,9 +123,10 @@ function formatProjectGuideSection(body: string): string {
   ].join("\n");
 }
 
-/** Compose kernel → manifest → role card → optional GUIDE.md (US-J1, US-J2). */
+/** Compose kernel → manifest → role card → optional GUIDE.md (US-J1, US-J2, US-J4). */
 export function assemblePrompt(opts: AssemblePromptOpts): PromptBundle {
-  const parts = [kernelText(), formatManifestSection(opts), [ROLE_START, defaultRoleText()].join("\n")];
+  const roleId = DEFAULT_ROLE_ID;
+  const parts = [kernelText(), formatManifestSection(opts), formatRoleCardSection(roleId)];
 
   if (opts.guide.body) {
     parts.push(formatProjectGuideSection(opts.guide.body));

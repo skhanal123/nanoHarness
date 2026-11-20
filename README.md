@@ -56,6 +56,8 @@ nhr -p "Summarize the README" --provider anthropic
 
 **What not to put in `GUIDE.md`:** nanoHarness usage and security model (this README and `nhr --help`), duplicated kernel prose, secrets, or instructions to bypass safety. `GUIDE.md` does not register MCP servers — use `.nano/mcp/mcp.json` (or legacy `.mcp.json`) for that.
 
+**Future multi-agent orchestration:** v1 runs a single default worker (`src/prompts/roles/default.md`) on the shared role-neutral kernel. Delegation/result **handoff packet types** live in `src/prompt/handoff.ts` (contract only — no orchestrator loop yet) so workers can receive scoped tasks without full transcript replay.
+
 ## Add capabilities (MCP)
 
 `nhr` does **not** load in-process plugins or a nanoHarness-specific SDK. To add tools, ship a normal **[Model Context Protocol](https://modelcontextprotocol.io/) stdio server** and point the CLI at it. The same server can be reused in Cursor, Claude Code, and other MCP hosts.

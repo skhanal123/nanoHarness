@@ -27,6 +27,9 @@ import {
   type SessionStore,
 } from "./session/store.ts";
 import { loadProjectGuide } from "./guide.ts";
+import { assemblePrompt } from "./prompt/assemble.ts";
+import { getBashPolicyMode } from "./agent/bash-policy.ts";
+import { getSandboxMode } from "./sandbox/index.ts";
 
 // Shell/CI env wins; optional user file and cwd `.env` fill gaps (see plan Phase B).
 loadEnv();
@@ -54,7 +57,7 @@ Options:
   --profile        Tool profile: ${PROFILE_NAMES.join(", ")} (default: ${DEFAULT_TOOL_PROFILE})
   --no-bash        Never expose the bash tool (even with --profile full)
   --workspace      Workspace root for file tools (default: current working directory at startup)
-  Project guide: optional GUIDE.md at the workspace root is loaded into the agent system prompt (REPL and one-shot).
+  Project guide: optional GUIDE.md at the workspace root is appended to the composed system prompt (REPL and one-shot).
   --trust          One-shot only: allow tools that would prompt in the REPL (bash, mutating/open-network MCP)
   --sandbox        Shell confinement: auto (default with --profile full), none, or wsl (Windows: force WSL path)
   --bash-policy    Bash approval: auto (default with --profile full and --sandbox auto), prompt (always ask), or deny
@@ -244,17 +247,30 @@ const renderer = createAgentRenderer({
 
 const trust = Boolean(values.trust);
 
-const projectGuide = loadProjectGuide(getWorkspaceRoot());
+const projectGuide = loadProjectGuide(workspace);
 if (projectGuide.warning) {
   console.error(projectGuide.warning);
 }
+
+const promptBundle = assemblePrompt({
+  guide: projectGuide,
+  profile: profileArg,
+  workspaceRoot: workspace,
+  mode,
+  trust,
+  bashPolicy: getBashPolicyMode(),
+  sandbox: getSandboxMode(),
+  noBash: Boolean(values["no-bash"]),
+  noMcp: Boolean(values["no-mcp"]),
+  mcpServerNames: mcpSession.servers.map((s) => s.name),
+});
 
 const sessionOpts = {
   provider,
   model,
   tools: sessionTools,
   toolsByQualifiedName,
-  system: projectGuide.system,
+  system: promptBundle.system,
   onEvent: renderer.onEvent,
   renderer,
   trust,

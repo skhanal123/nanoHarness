@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** Smoke tests for US-H8 / US-H9 — workspace GUIDE.md → system prompt. */
+/** Smoke tests for US-H8 / US-H9 — workspace GUIDE.md load (L2 body for assembler). */
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -24,19 +24,16 @@ const workspace = mkdtempSync(join(tmpdir(), "nhr-guide-"));
 
 try {
   const missing = loadProjectGuide(workspace);
-  assert(!missing.system, "missing GUIDE.md yields no system");
+  assert(!missing.body, "missing GUIDE.md yields no body");
   assert(!missing.warning, "missing GUIDE.md yields no warning");
 
   writeFileSync(join(workspace, "GUIDE.md"), "Use TypeScript strict mode.\n");
   const loaded = loadProjectGuide(workspace);
   assert(
-    loaded.system?.includes("Use TypeScript strict mode."),
-    "loads guide body into system",
+    loaded.body?.includes("Use TypeScript strict mode."),
+    "loads guide body",
   );
-  assert(
-    loaded.system?.includes("<!-- nhr-project-guide -->"),
-    "system uses delimited block",
-  );
+  assert(!loaded.body?.includes("nhr-project-guide"), "body is raw text without delimiters");
   assert(!loaded.warning, "small guide is not truncated");
 
   const big = "x".repeat(GUIDE_MAX_BYTES + 500);
@@ -44,12 +41,11 @@ try {
   const truncated = loadProjectGuide(workspace);
   assert(truncated.warning?.includes("bytes"), "oversized guide sets warning");
   assert(
-    Buffer.byteLength(truncated.system ?? "", "utf8") <=
-      GUIDE_MAX_BYTES + 512,
-    "truncated system stays near byte cap",
+    Buffer.byteLength(truncated.body ?? "", "utf8") <= GUIDE_MAX_BYTES,
+    "truncated body stays within byte cap",
   );
   assert(
-    (truncated.system?.match(/x/g) ?? []).length === GUIDE_MAX_BYTES,
+    (truncated.body?.match(/x/g) ?? []).length === GUIDE_MAX_BYTES,
     "truncated content length matches cap",
   );
 } finally {

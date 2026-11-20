@@ -1,0 +1,118 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import type { BashPolicyMode } from "../agent/bash-policy.ts";
+import type { ProjectGuideLoad } from "../guide.ts";
+import { GUIDE_DELIM_END, GUIDE_DELIM_START, GUIDE_FILE_NAME } from "../guide.ts";
+import type { SandboxMode } from "../sandbox/index.ts";
+import type { ToolProfile } from "../tools/profiles.ts";
+
+/** Shipped prompt stack identifier (US-J3 exposes via CLI later). */
+export const PROMPT_VERSION = "nhr-prompt/1.0.0";
+
+export const DEFAULT_ROLE_ID = "default";
+
+const MANIFEST_START = "<!-- nhr-runtime-manifest -->";
+const ROLE_START = "<!-- nhr-role-card -->";
+
+export type PromptBundle = {
+  system: string;
+  promptVersion: string;
+  roleId: string;
+};
+
+export type AssemblePromptOpts = {
+  guide: ProjectGuideLoad;
+  profile: ToolProfile;
+  workspaceRoot: string;
+  mode: "repl" | "one-shot";
+  trust: boolean;
+  bashPolicy: BashPolicyMode;
+  sandbox: SandboxMode;
+  noBash: boolean;
+  noMcp: boolean;
+  mcpServerNames: string[];
+};
+
+const shippedPromptRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "prompts");
+
+function readShippedPrompt(relativePath: string): string {
+  return readFileSync(join(shippedPromptRoot, relativePath), "utf8").trim();
+}
+
+let kernelCache: string | undefined;
+let defaultRoleCache: string | undefined;
+
+function kernelText(): string {
+  kernelCache ??= readShippedPrompt("kernel.md");
+  return kernelCache;
+}
+
+function defaultRoleText(): string {
+  defaultRoleCache ??= readShippedPrompt(join("roles", "default.md"));
+  return defaultRoleCache;
+}
+
+function formatManifestLines(opts: AssemblePromptOpts): string[] {
+  const bashExposed = opts.profile === "full" && !opts.noBash;
+  const mcpLine =
+    opts.noMcp || opts.mcpServerNames.length === 0
+      ? opts.noMcp
+        ? "mcp: disabled (--no-mcp)"
+        : "mcp: no servers connected"
+      : `mcp: servers ${opts.mcpServerNames.map((n) => JSON.stringify(n)).join(", ")}`;
+
+  const lines = [
+    `profile: ${opts.profile}`,
+    `workspace_root: ${opts.workspaceRoot}`,
+    `mode: ${opts.mode}`,
+    `trust: ${opts.trust ? "true (--trust)" : "false"}`,
+    `bash_policy: ${opts.bashPolicy}`,
+    `sandbox: ${opts.sandbox}`,
+    `bash_tool: ${bashExposed ? "available (profile full, bash not disabled)" : "not exposed"}`,
+    mcpLine,
+  ];
+
+  if (opts.mode === "one-shot") {
+    lines.push(
+      opts.trust
+        ? "one_shot_policy: approval-gated tools may run without prompt (--trust)"
+        : "one_shot_policy: approval-gated tools denied (fail-closed; pass --trust to allow)",
+    );
+  } else {
+    lines.push(
+      "repl_policy: approval-gated tools may prompt (y/N) per bash_policy and MCP policy",
+    );
+  }
+
+  return lines;
+}
+
+function formatManifestSection(opts: AssemblePromptOpts): string {
+  const bullets = formatManifestLines(opts).map((line) => `- ${line}`).join("\n");
+  return [MANIFEST_START, "## Runtime manifest", "", bullets].join("\n");
+}
+
+function formatProjectGuideSection(body: string): string {
+  return [
+    `Project instructions from ${GUIDE_FILE_NAME} (user-authored; follow when relevant):`,
+    GUIDE_DELIM_START,
+    body,
+    GUIDE_DELIM_END,
+  ].join("\n");
+}
+
+/** Compose kernel → manifest → role card → optional GUIDE.md (US-J1). */
+export function assemblePrompt(opts: AssemblePromptOpts): PromptBundle {
+  const parts = [kernelText(), formatManifestSection(opts), [ROLE_START, defaultRoleText()].join("\n")];
+
+  if (opts.guide.body) {
+    parts.push(formatProjectGuideSection(opts.guide.body));
+  }
+
+  return {
+    system: parts.join("\n\n"),
+    promptVersion: PROMPT_VERSION,
+    roleId: DEFAULT_ROLE_ID,
+  };
+}

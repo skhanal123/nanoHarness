@@ -27,6 +27,7 @@ import {
   type SessionStore,
 } from "./session/store.ts";
 import { loadProjectGuide } from "./guide.ts";
+import { loadSkillCatalog } from "./skills/catalog.ts";
 import { assemblePrompt } from "./prompt/assemble.ts";
 import { getBashPolicyMode } from "./agent/bash-policy.ts";
 import { getSandboxMode } from "./sandbox/index.ts";
@@ -64,6 +65,7 @@ Options:
   --resume <id|n>  Interactive: open a saved conversation by list index (with /sessions) or session id
   --no-session-store  Opt out of saving conversations (RAM-only REPL; persistence is on by default)
   --no-mcp         Do not load user or workspace MCP config or start MCP servers
+  --no-skills      Do not load the skill catalog (shipped, user, or project skills)
   -h, --help       Show this message
   --version        Print version number
 
@@ -146,6 +148,7 @@ const { values } = parseArgs({
     resume: { type: "string" },
     "no-session-store": { type: "boolean", default: false },
     "no-mcp": { type: "boolean", default: false },
+    "no-skills": { type: "boolean", default: false },
   },
   allowPositionals: false,
   strict: true,
@@ -261,6 +264,14 @@ const trust = Boolean(values.trust);
 const projectGuide = loadProjectGuide(workspace);
 if (projectGuide.warning) {
   console.error(projectGuide.warning);
+}
+
+const skillCatalog = loadSkillCatalog({
+  workspaceRoot: workspace,
+  enabled: !values["no-skills"],
+});
+for (const line of skillCatalog.warnings) {
+  console.error(line);
 }
 
 const promptBundle = assemblePrompt({

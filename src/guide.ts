@@ -1,3 +1,8 @@
+/**
+ * Optional workspace project guide (Phase H L2).
+ * {@link GUIDE_FILE_NAME} should contain repo-specific conventions only — not harness kernel
+ * prose, runtime manifest facts, or tool descriptions (US-J2). See README and `nhr --help`.
+ */
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 

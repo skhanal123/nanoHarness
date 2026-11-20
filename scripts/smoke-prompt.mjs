@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-/** Smoke tests for US-J1 — prompt assembly (kernel + manifest + role + optional guide). */
+/** Smoke tests for US-J1 / US-J2 — prompt assembly and guide-vs-harness docs. */
+import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
@@ -35,6 +36,7 @@ const noGuide = assemblePrompt(baseOpts);
 assert(noGuide.system.includes("nanoHarness agent kernel"), "kernel present without GUIDE.md");
 assert(noGuide.system.includes("## Instruction precedence"), "precedence in kernel");
 assert(noGuide.system.includes("Untrusted project material"), "untrusted GUIDE clause in kernel");
+assert(noGuide.system.includes("Project guide scope"), "GUIDE scope section in kernel (US-J2)");
 assert(noGuide.system.includes("<!-- nhr-runtime-manifest -->"), "manifest delimiter present");
 assert(noGuide.system.includes("profile: full"), "manifest reflects profile");
 assert(noGuide.system.includes("<!-- nhr-role-card -->"), "role card delimiter present");
@@ -69,12 +71,29 @@ try {
   const withGuide = assemblePrompt({ ...baseOpts, guide, workspaceRoot: workspace });
   assert(withGuide.system.includes("Prefer vitest."), "guide body appended");
   assert(withGuide.system.includes(GUIDE_DELIM_START), "guide uses delimited block");
+  assert(
+    withGuide.system.includes("Repo-specific project guide"),
+    "guide section labels repo-specific scope (US-J2)",
+  );
   const kernelIdx = withGuide.system.indexOf("nanoHarness agent kernel");
   const guideIdx = withGuide.system.indexOf("Prefer vitest.");
   assert(kernelIdx >= 0 && guideIdx > kernelIdx, "guide comes after kernel (layer order)");
 } finally {
   rmSync(workspace, { recursive: true, force: true });
 }
+
+const cli = join(root, "dist/cli.js");
+const help = spawnSync(process.execPath, [cli, "--help"], {
+  encoding: "utf8",
+  env: { ...process.env, NO_COLOR: "1" },
+});
+assert(help.status === 0, "--help exits 0 for prompt-layer docs");
+assert(help.stdout.includes("Prompt layers"), "help documents prompt layers (US-J2)");
+assert(
+  help.stdout.includes("GUIDE.md") && help.stdout.includes("harness enforcement"),
+  "help states GUIDE does not override harness enforcement",
+);
+assert(help.stdout.includes("Tool descriptions"), "help mentions tool descriptions vs GUIDE");
 
 if (failures.length) {
   console.error("smoke-prompt failures:");

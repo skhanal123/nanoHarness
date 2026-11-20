@@ -57,7 +57,6 @@ Options:
   --profile        Tool profile: ${PROFILE_NAMES.join(", ")} (default: ${DEFAULT_TOOL_PROFILE})
   --no-bash        Never expose the bash tool (even with --profile full)
   --workspace      Workspace root for file tools (default: current working directory at startup)
-  Project guide: optional GUIDE.md at the workspace root is appended to the composed system prompt (REPL and one-shot).
   --trust          One-shot only: allow tools that would prompt in the REPL (bash, mutating/open-network MCP)
   --sandbox        Shell confinement: auto (default with --profile full), none, or wsl (Windows: force WSL path)
   --bash-policy    Bash approval: auto (default with --profile full and --sandbox auto), prompt (always ask), or deny
@@ -83,6 +82,18 @@ Profiles:
   read-only        Lookup and read tools only (no write, edit, mkdir, bash) — suited for CI
   workspace        File tools without bash
   full             All tools including bash
+
+Prompt layers (fixed order in the composed system prompt; REPL and one-shot):
+  L0 Harness kernel   Shipped with nhr — product identity, tool culture, precedence, untrusted-guide rules
+                      (not overridable from the workspace; see package prompts/kernel.md).
+  L1 Runtime manifest Generated from this run’s CLI flags — profile, workspace path, mode, --trust,
+                      bash-policy, sandbox, bash/MCP availability (facts, not essays).
+  R0 Default role card Shipped worker heuristics (investigate before editing, one-shot fail-closed).
+  L2 Project guide    Optional <workspace>/GUIDE.md — repo-specific conventions only (max 32 KiB;
+                      copy GUIDE.md.example). Does not override jail, profiles, or policy.
+  Tool descriptions   On each built-in or MCP tool at invoke time — do not duplicate in GUIDE.md.
+  Precedence: your message and CLI flags beat manifest → role card → GUIDE.md → kernel for behavior;
+  harness enforcement (profile allowlists, workspace jail, denials) always wins over GUIDE.md.
 
 Interactive session:
   Run nhr in a terminal (TTY stdin) for multi-turn chat; use -p for one-shot scripts/CI.

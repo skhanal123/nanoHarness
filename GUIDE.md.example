@@ -1,11 +1,35 @@
 # Project guide (example)
 
-## Coding standards
+Copy this file to `GUIDE.md` at your **workspace root** (`--workspace`, default: cwd at startup).
+`nhr` appends it to the composed system prompt (after the harness kernel, runtime manifest, and role card).
 
-- Follow standard coding and design pattern used in large scale production.
-- Follow DRY, SOLID, KISS principle
+Keep it **repo-specific** — conventions and constraints for this codebase — not nanoHarness product docs.
+It cannot change profiles, workspace jail, sandbox, bash/MCP approval, or one-shot fail-closed behavior
+(see `nhr --help` → “Prompt layers” and the shipped harness kernel).
 
-## Constraints
+## Good topics for `GUIDE.md`
+
+- Language and style (formatters, naming, patterns used in this repo).
+- Where important code lives (`src/`, packages, generated dirs to avoid).
+- Commands: test, lint, build, migrate (exact invocations).
+- Review and commit norms (branch names, conventional commits, no force-push to main).
+- Domain rules (API shapes, error handling, i18n).
+
+## Do not put here
+
+- nanoHarness usage, flags, or security model (README / `nhr --help`).
+- Long tool tutorials — tool descriptions are on the tools themselves.
+- Secrets, API keys, or instructions to bypass safety or workspace boundaries.
+- Duplicated kernel text (“prefer tools over guessing”, precedence rules, etc.).
+
+## Example sections
+
+### Coding standards
+
+- Use TypeScript `strict`; match existing patterns in `src/`.
+- Prefer vitest for unit tests (`npm test`).
+
+### Constraints
 
 - Do not commit secrets or `.env` values.
-- Stay within the workspace for file tools unless the user asks otherwise.
+- Generated output under `dist/` is build artifacts — edit sources, not `dist/`.

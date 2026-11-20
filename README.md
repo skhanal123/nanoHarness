@@ -16,7 +16,7 @@ nhr --help
 
 Copy `.env.example` to `.env` or use the optional user env file (see `nhr --help`). Set the API key for your chosen `--provider` (default: `deepseek`).
 
-Optional project instructions: copy `GUIDE.md.example` to `GUIDE.md` in your workspace root — contents are injected into the system prompt.
+Optional **repo-specific** instructions: copy `GUIDE.md.example` to `GUIDE.md` in your workspace root (32 KiB cap). See [Project guide vs harness prompts](#project-guide-vs-harness-prompts) below.
 
 ```bash
 # Interactive session (resumes last conversation in this workspace)
@@ -37,8 +37,24 @@ nhr -p "Summarize the README" --provider anthropic
 | **Policy** | Bash approval: `auto`, `prompt`, or `deny`; one-shot `--trust` for unattended runs |
 | **Sandbox** | Optional `bwrap` / `landlock-run` on Linux; WSL2 path on Windows when `--sandbox auto` |
 | **Sessions** | Up to five saved threads per workspace in SQLite (opt out with `--no-session-store`) |
-| **Project guide** | Workspace `GUIDE.md` for team conventions and constraints |
+| **Project guide** | Optional workspace `GUIDE.md` — repo conventions only (not harness policy) |
 | **MCP extensions** | Optional stdio MCP servers via `mcpServers` config (no proprietary plugin API) |
+
+## Project guide vs harness prompts
+
+`nhr` does not use `GUIDE.md` as the whole system prompt. It composes a **fixed stack** on every run (REPL and one-shot), then sends tool schemas separately when tools are offered.
+
+| Layer | Source | Put what here |
+|-------|--------|----------------|
+| **L0 — Harness kernel** | Shipped with `nhr` (`src/prompts/kernel.md`) | Product behavior, tool culture, **instruction precedence**, note that `GUIDE.md` is untrusted for security. **Not editable from your repo.** |
+| **L1 — Runtime manifest** | Generated from CLI flags | Terse facts: `--profile`, workspace root, REPL vs one-shot, `--trust`, bash policy, sandbox, MCP server names. Not a place for essays. |
+| **R0 — Default role card** | Shipped with `nhr` | General coding-worker heuristics (investigate with tools, respect one-shot fail-closed). |
+| **L2 — Project guide** | `<workspace>/GUIDE.md` | **Repo-specific** rules: style, layout, test/lint commands, review norms, domain constraints. See `GUIDE.md.example`. |
+| **Tool descriptions** | Built-in tools + MCP `tools/list` | How to call each tool — **do not** copy into `GUIDE.md` or the kernel. |
+
+**Precedence (highest first):** current user message and explicit CLI flags → runtime manifest → role card → `GUIDE.md` → harness kernel. `GUIDE.md` is user- or team-authored and **must not** override enforcement: profile tool allowlists, workspace jail, policy denials, sandbox posture, or one-shot fail-closed behavior unless you pass `--trust`.
+
+**What not to put in `GUIDE.md`:** nanoHarness usage and security model (this README and `nhr --help`), duplicated kernel prose, secrets, or instructions to bypass safety. `GUIDE.md` does not register MCP servers — use `.nano/mcp/mcp.json` (or legacy `.mcp.json`) for that.
 
 ## Add capabilities (MCP)
 

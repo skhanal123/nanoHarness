@@ -95,14 +95,14 @@ function formatManifestSection(opts: AssemblePromptOpts): string {
 
 function formatProjectGuideSection(body: string): string {
   return [
-    `Project instructions from ${GUIDE_FILE_NAME} (user-authored; follow when relevant):`,
+    `Repo-specific project guide (${GUIDE_FILE_NAME}; user-authored conventions only — not harness policy):`,
     GUIDE_DELIM_START,
     body,
     GUIDE_DELIM_END,
   ].join("\n");
 }
 
-/** Compose kernel → manifest → role card → optional GUIDE.md (US-J1). */
+/** Compose kernel → manifest → role card → optional GUIDE.md (US-J1, US-J2). */
 export function assemblePrompt(opts: AssemblePromptOpts): PromptBundle {
   const parts = [kernelText(), formatManifestSection(opts), [ROLE_START, defaultRoleText()].join("\n")];
 

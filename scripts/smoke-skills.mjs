@@ -7,8 +7,18 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const catalogModule = pathToFileURL(join(root, "dist/skills/catalog.js")).href;
+const invokeModule = pathToFileURL(join(root, "dist/skills/invoke.js")).href;
+const oneShotModule = pathToFileURL(join(root, "dist/skills/one-shot-prompt.js")).href;
 
 const { loadSkillCatalog, skillByName } = await import(catalogModule);
+const {
+  expandSkillBody,
+  isHarnessSlashCommand,
+  parseSkillSlashInput,
+  resolveSkillInvoke,
+  resolveSkillSlashLine,
+} = await import(invokeModule);
+const { resolveOneShotUserPrompt } = await import(oneShotModule);
 
 const failures = [];
 
@@ -118,6 +128,56 @@ model: gpt-99
     policyCatalog.warnings.some((w) => w.includes("policy-strip") && w.includes("allowed-tools")),
     "strip policy override fields with warning",
   );
+
+  const argsDir = join(projectSkillsA, "args-demo");
+  mkdirSync(argsDir, { recursive: true });
+  writeFileSync(
+    join(argsDir, "SKILL.md"),
+    `---
+name: args-demo
+description: expansion test
+---
+Target $ARGUMENTS and file $1 plus $2 then $3
+`,
+  );
+  const argsCatalog = loadSkillCatalog({ workspaceRoot: workspaceA });
+  const expanded = resolveSkillInvoke({
+    catalog: argsCatalog,
+    name: "args-demo",
+    argLine: "alpha beta",
+    profile: "read-only",
+  });
+  assert(expanded.ok, "args-demo resolves");
+  assert(
+    expanded.ok && expanded.userMessage.includes("Target alpha beta"),
+    "$ARGUMENTS expands",
+  );
+  assert(expanded.ok && expanded.userMessage.includes("file alpha plus beta"), "$1/$2 expand");
+  assert(expanded.ok && expanded.userMessage.includes("then $3"), "missing $3 left literal");
+
+  assert(isHarnessSlashCommand("help"), "help is harness reserved");
+  assert(!parseSkillSlashInput("/help"), "/help is not parsed as skill slash");
+  assert(parseSkillSlashInput("/args-demo x")?.name === "args-demo", "parse skill slash name");
+
+  const unknown = resolveSkillSlashLine("/no-such-skill", argsCatalog, "read-only");
+  assert(unknown && !unknown.ok, "unknown skill slash fails");
+
+  const slashPrompt = resolveOneShotUserPrompt({
+    catalog: argsCatalog,
+    profile: "read-only",
+    skillsEnabled: true,
+    prompt: "/args-demo one two",
+  });
+  assert(slashPrompt.ok && slashPrompt.skillName === "args-demo", "-p /name expands");
+
+  const invokeCli = resolveOneShotUserPrompt({
+    catalog: argsCatalog,
+    profile: "read-only",
+    skillsEnabled: true,
+    invokeName: "args-demo",
+    invokeArgLine: "cli-arg",
+  });
+  assert(invokeCli.ok && invokeCli.prompt.includes("Target cli-arg"), "--invoke expands args");
 } finally {
   if (prevUserDir === undefined) delete process.env.NHR_USER_SKILLS_DIR;
   else process.env.NHR_USER_SKILLS_DIR = prevUserDir;

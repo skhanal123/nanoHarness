@@ -28,6 +28,7 @@ import {
 } from "./session/store.ts";
 import { loadProjectGuide } from "./guide.ts";
 import { loadSkillCatalog } from "./skills/catalog.ts";
+import { resolveOneShotUserPrompt } from "./skills/one-shot-prompt.ts";
 import { assemblePrompt } from "./prompt/assemble.ts";
 import { getBashPolicyMode } from "./agent/bash-policy.ts";
 import { getSandboxMode } from "./sandbox/index.ts";
@@ -51,7 +52,8 @@ Usage:
   nhr -p "your prompt" [--provider <name>] [--model <model>]
 
 Options:
-  -p, --prompt     User prompt (one-shot mode; omit for interactive REPL)
+  -p, --prompt     User prompt (one-shot mode; omit for interactive REPL). A leading /name expands a skill body.
+  --invoke <name>  One-shot: run a skill by name; optional args after -- (e.g. nhr --invoke explain -- src/foo)
   --provider       Model provider (default: deepseek). One of: ${names}
   --model          Override the provider default model
   --no-color       Plain output (no ANSI styling)
@@ -65,7 +67,7 @@ Options:
   --resume <id|n>  Interactive: open a saved conversation by list index (with /sessions) or session id
   --no-session-store  Opt out of saving conversations (RAM-only REPL; persistence is on by default)
   --no-mcp         Do not load user or workspace MCP config or start MCP servers
-  --no-skills      Do not load the skill catalog (shipped, user, or project skills)
+  --no-skills      Do not load the skill catalog (shipped, user, or project skills; disables /skills and invoke)
   -h, --help       Show this message
   --version        Print version number
 
@@ -101,7 +103,8 @@ Interactive session:
   Run nhr in a terminal (TTY stdin) for multi-turn chat; use -p for one-shot scripts/CI.
   Conversations persist by default (resume on next run in the same workspace). Pass --no-session-store
   for a RAM-only REPL that does not read or write conversation history on disk.
-  Commands: /help, /clear (reset context), /sessions, /resume, /new, /title (rename thread), /exit or /quit; Ctrl+D also exits.
+  Commands: /help, /skills, /<skill-name> [args] (workflows), /clear (reset context), /sessions, /resume,
+  /new, /title (rename thread), /exit or /quit; Ctrl+D also exits.
   Up to five conversations per workspace at ${stateDbPathHint()} (SQLite PRAGMA user_version ${SCHEMA_USER_VERSION}).
   Creating a sixth conversation removes the oldest saved thread (by last updated). See README.md for backup and upgrades.
   With --bash-policy auto and an active kernel sandbox, routine bash runs without a per-command y/N prompt.
@@ -126,10 +129,12 @@ Examples:
   nhr
   nhr -p "list files in src"
   nhr -p "summarize README.md" --provider anthropic
+  nhr --invoke explain -- src/main.ts
+  nhr -p "/explain src/main.ts"
 `);
 }
 
-const { values } = parseArgs({
+const { values, positionals } = parseArgs({
   args: process.argv.slice(2),
   options: {
     help: { type: "boolean", short: "h" },
@@ -149,8 +154,9 @@ const { values } = parseArgs({
     "no-session-store": { type: "boolean", default: false },
     "no-mcp": { type: "boolean", default: false },
     "no-skills": { type: "boolean", default: false },
+    invoke: { type: "string" },
   },
-  allowPositionals: false,
+  allowPositionals: true,
   strict: true,
 });
 
@@ -164,6 +170,12 @@ if (values.version) {
   process.exit(0);
 }
 
+if (positionals.length > 0 && !values.invoke) {
+  console.error(`nhr: unexpected arguments: ${positionals.join(" ")}
+Use --invoke <name> [--] [args…] for one-shot skill runs, or nhr --help.`);
+  process.exit(1);
+}
+
 if (values.workspace) {
   try {
     setWorkspaceRoot(values.workspace);
@@ -173,13 +185,15 @@ if (values.workspace) {
   }
 }
 
-if (values.trust && !values.prompt) {
-  console.error(`nhr: --trust applies only to one-shot mode (use -p "…").
+const oneShotRequested = Boolean(values.prompt || values.invoke);
+
+if (values.trust && !oneShotRequested) {
+  console.error(`nhr: --trust applies only to one-shot mode (use -p "…" or --invoke).
 Run nhr --help for details.`);
   process.exit(1);
 }
 
-if (!values.prompt && !process.stdin.isTTY) {
+if (!oneShotRequested && !process.stdin.isTTY) {
   console.error(`nhr: no prompt and stdin is not interactive. Use: nhr -p "your task"
 Or run nhr in a terminal without piping stdin for an interactive session.
 Run nhr --help for options.`);
@@ -248,7 +262,7 @@ Run nhr --help for details.`);
 }
 setBashPolicyMode(bashPolicyRaw as BashPolicyMode);
 
-const mode = values.prompt ? ("one-shot" as const) : ("repl" as const);
+const mode = oneShotRequested ? ("one-shot" as const) : ("repl" as const);
 const useColor = shouldUseColor({
   forcePlain: Boolean(values["no-color"]),
 });
@@ -298,9 +312,22 @@ const sessionOpts = {
   trust,
 };
 
-if (values.prompt) {
+if (oneShotRequested) {
+  const resolved = resolveOneShotUserPrompt({
+    catalog: skillCatalog,
+    profile: profileArg,
+    skillsEnabled: !values["no-skills"],
+    prompt: values.prompt,
+    invokeName: values.invoke,
+    invokeArgLine: positionals.join(" "),
+  });
+  if (!resolved.ok) {
+    console.error(`nhr: ${resolved.error}`);
+    await mcpSession.shutdown();
+    process.exit(1);
+  }
   try {
-    await runOneShot({ ...sessionOpts, prompt: values.prompt });
+    await runOneShot({ ...sessionOpts, prompt: resolved.prompt });
   } catch (e) {
     console.error(`nhr: ${e instanceof Error ? e.message : String(e)}`);
     await mcpSession.shutdown();
@@ -350,6 +377,9 @@ try {
     sessionStore,
     session,
     onShutdown: () => mcpSession.shutdown(),
+    skillCatalog,
+    toolProfile: profileArg,
+    skillsEnabled: !values["no-skills"],
   });
 } finally {
   await mcpSession.shutdown();

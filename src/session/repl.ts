@@ -9,6 +9,13 @@ import { getWorkspaceRoot } from "../tools/util.ts";
 import type { Message, Provider, Tool } from "../types.ts";
 import { createTheme, type Theme } from "../ui/theme.ts";
 import { DEFAULT_SESSION_TITLE } from "./store.ts";
+import type { SkillCatalog } from "../skills/catalog.ts";
+import type { ToolProfile } from "../tools/profiles.ts";
+import {
+  formatSkillCatalogList,
+  parseSkillSlashInput,
+  resolveSkillSlashLine,
+} from "../skills/invoke.ts";
 
 export type ReplOptions = {
   provider: Provider;
@@ -28,6 +35,10 @@ export type ReplOptions = {
   session?: { sessionId: string; messages: Message[] };
   /** Tear down MCP stdio children when the REPL loop ends (US-I11). */
   onShutdown?: () => void | Promise<void>;
+  /** Merged skill catalog for `/skills` and `/<name>` (US-K2). */
+  skillCatalog?: SkillCatalog;
+  toolProfile?: ToolProfile;
+  skillsEnabled?: boolean;
 };
 
 function shortSessionId(id: string): string {
@@ -75,6 +86,7 @@ function replHelp(sessionStore?: SessionStore): void {
     : "";
   console.log(`Commands:
   /help   Show this message
+  /skills List workflow skills (invoke with /<name> [args])
   /clear  Reset in-session conversation context (saved transcript unchanged on disk)
   /exit   Quit (Ctrl+D also exits)${sessionLines}
   With --bash-policy prompt, bash runs only after you approve at the prompt (y/N).
@@ -129,6 +141,13 @@ export async function runRepl(opts: ReplOptions): Promise<void> {
           continue;
         case "/help":
           replHelp(store);
+          continue;
+        case "/skills":
+          if (opts.skillsEnabled === false) {
+            console.log("Skill catalog is disabled (--no-skills).\n");
+            continue;
+          }
+          console.log(formatSkillCatalogList(opts.skillCatalog ?? { entries: new Map(), warnings: [] }));
           continue;
         case "/new":
           if (!store?.enabled) {
@@ -198,16 +217,38 @@ export async function runRepl(opts: ReplOptions): Promise<void> {
           break;
       }
 
+      let userContent = trimmed;
+      let sessionTitleLine = trimmed;
+      if (trimmed.startsWith("/") && opts.skillsEnabled === false && parseSkillSlashInput(trimmed)) {
+        console.log("Skill catalog is disabled (--no-skills).\n");
+        continue;
+      }
+      if (trimmed.startsWith("/") && opts.skillsEnabled !== false && opts.skillCatalog) {
+        const skillResolved = resolveSkillSlashLine(
+          trimmed,
+          opts.skillCatalog,
+          opts.toolProfile ?? "workspace",
+          true,
+        );
+        if (skillResolved) {
+          if (!skillResolved.ok) {
+            console.log(`${skillResolved.error}\n`);
+            continue;
+          }
+          userContent = skillResolved.userMessage;
+        }
+      }
+
       if (store?.enabled && !sessionId) {
-        sessionId = store.beginSession(getWorkspaceRoot(), trimmed);
+        sessionId = store.beginSession(getWorkspaceRoot(), sessionTitleLine);
         titled = true;
         printActiveSessionChrome(store, sessionId, theme);
       } else if (store?.enabled && sessionId && !titled) {
-        store.maybeAutoTitle(sessionId, trimmed);
+        store.maybeAutoTitle(sessionId, sessionTitleLine);
         titled = true;
       }
 
-      messages.push({ role: "user", content: trimmed });
+      messages.push({ role: "user", content: userContent });
       const lenBeforeTurn = messages.length;
       try {
         await runAgent({

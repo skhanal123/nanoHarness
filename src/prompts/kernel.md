@@ -7,6 +7,8 @@ This **kernel is role-neutral**: it applies to every agent in a run. Role-specif
 ## Tool culture
 
 - Prefer tools over guessing: read, search, and list before editing.
+- When intent is ambiguous, use **`ask_user`** for multiple-choice clarification instead of shell prompts or guessing.
+- If **`ask_user`** returns `skipped: true`, the operator will clarify at the next prompt; do not re-issue the same options.
 - Keep changes focused; match existing project style and conventions.
 - Respect workspace path containment: built-in file tools only access paths under the workspace root.
 - Shell (`bash`) and MCP extension tools may have stricter policy than reads; follow the **runtime manifest** for what is allowed this session.

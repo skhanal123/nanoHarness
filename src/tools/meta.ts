@@ -1,5 +1,5 @@
 /** Tool classification for the policy gate (P1-lite); P1-full rules can use the same kinds. */
-export type ToolKind = "read" | "write" | "shell" | "search";
+export type ToolKind = "read" | "write" | "shell" | "search" | "interactive";
 
 const TOOL_KINDS: Record<string, ToolKind> = {
   list: "read",
@@ -15,6 +15,7 @@ const TOOL_KINDS: Record<string, ToolKind> = {
   edit: "write",
   mkdir: "write",
   bash: "shell",
+  ask_user: "interactive",
 };
 
 export function toolKind(name: string): ToolKind {

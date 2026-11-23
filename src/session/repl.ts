@@ -4,6 +4,8 @@ import { runAgent } from "../agent/loop.ts";
 import type { AgentRenderer } from "../ui/renderer.ts";
 import type { PolicyRequest } from "../agent/policy.ts";
 import { createReplPolicyPrompt } from "./policy-prompt.ts";
+import { createReplAskUserPrompt } from "./ask-user-prompt.ts";
+import { setAskUserPrompt } from "../tools/ask-user-runtime.ts";
 import type { SessionStore } from "./store.ts";
 import { getWorkspaceRoot } from "../tools/util.ts";
 import type { Message, Provider, Tool } from "../types.ts";
@@ -93,6 +95,8 @@ function replHelp(sessionStore?: SessionStore): void {
   With --bash-policy prompt, bash runs only after you approve at the prompt (y/N).
   With --bash-policy auto and kernel sandbox active, routine bash runs without per-command approval.
   Mutating or open-network MCP tools always ask for approval in the REPL (y/N), like bash under --bash-policy prompt.
+  ask_user shows numbered multiple-choice questions (and optional free text) when the model needs clarification.
+  During ask_user, type skip or cancel to dismiss the questionnaire and send a clearer message at You:.
 `);
 }
 
@@ -110,6 +114,8 @@ export async function runRepl(opts: ReplOptions): Promise<void> {
   const onPolicyPrompt =
     opts.onPolicyPrompt ??
     createReplPolicyPrompt(rl, { useColor: opts.useColor });
+
+  setAskUserPrompt(createReplAskUserPrompt(rl, { useColor: opts.useColor }));
 
   const theme = createTheme(Boolean(opts.useColor));
   console.log(
@@ -285,6 +291,7 @@ export async function runRepl(opts: ReplOptions): Promise<void> {
       console.log("");
     }
   } finally {
+    setAskUserPrompt(undefined);
     rl.close();
     await opts.onShutdown?.();
     store?.close();

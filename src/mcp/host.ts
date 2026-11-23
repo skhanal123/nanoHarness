@@ -38,7 +38,9 @@ function formatCallToolResult(result: CallToolResult): string {
 }
 
 function allowsToolForProfile(kind: ToolKind, profile: ToolProfile): boolean {
-  if (profile === "read-only") return kind === "read" || kind === "search";
+  if (profile === "read-only") {
+    return kind === "read" || kind === "search" || kind === "interactive";
+  }
   return true;
 }
 

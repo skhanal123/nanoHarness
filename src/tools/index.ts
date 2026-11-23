@@ -13,6 +13,7 @@ import { writeTool } from "./write.ts";
 import { editTool } from "./edit.ts";
 import { mkdirTool } from "./mkdir.ts";
 import { skillReadTool } from "./skill-read.ts";
+import { askUserTool } from "./ask-user.ts";
 
 function withKind(tool: ToolDefinition): Tool {
   return { ...tool, kind: toolKind(tool.name) };
@@ -29,6 +30,7 @@ export const tools: Tool[] = [
   // read
   withKind(readTool),
   withKind(skillReadTool),
+  withKind(askUserTool),
   withKind(headTool),
   withKind(tailTool),
   // change
@@ -55,4 +57,5 @@ export {
   editTool,
   mkdirTool,
   skillReadTool,
+  askUserTool,
 };

@@ -15,6 +15,7 @@ const READ_ONLY_TOOL_NAMES = [
   "head",
   "tail",
   "skill_read",
+  "ask_user",
 ] as const;
 
 const WORKSPACE_TOOL_NAMES = [

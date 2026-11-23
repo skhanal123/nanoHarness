@@ -21,6 +21,10 @@ import { stateDbPathHint } from "./config/state-path.ts";
 import { getWorkspaceRoot } from "./tools/util.ts";
 import { runOneShot } from "./session/one-shot.ts";
 import { runRepl } from "./session/repl.ts";
+import { createReplAskUserPrompt } from "./session/ask-user-prompt.ts";
+import { setAskUserPrompt } from "./tools/ask-user-runtime.ts";
+import * as readline from "node:readline/promises";
+import { stdin as input, stdout as output } from "node:process";
 import {
   createNoopSessionStore,
   createSqliteSessionStore,
@@ -133,7 +137,7 @@ Interactive session:
 
 One-shot and policy:
   In -p mode, tools that would prompt in the REPL (bash when not auto-allowed, mutating MCP, open-network MCP)
-  are denied without hanging for input — same fail-closed contract as shell.
+  are denied without hanging for input — same fail-closed contract as shell. ask_user is denied in one-shot unless --trust.
   Pass --trust only if you intentionally allow those tools in CI or scripts without a human prompt.
 
 Environment:
@@ -353,6 +357,13 @@ if (oneShotRequested) {
     process.exit(1);
   }
   beginUserTurnSkills(resolved.skillName);
+  const oneShotRl =
+    trust && process.stdin.isTTY
+      ? readline.createInterface({ input, output, terminal: true })
+      : undefined;
+  if (oneShotRl) {
+    setAskUserPrompt(createReplAskUserPrompt(oneShotRl, { useColor }));
+  }
   try {
     await runOneShot({ ...sessionOpts, prompt: resolved.prompt });
   } catch (e) {
@@ -360,6 +371,10 @@ if (oneShotRequested) {
     await mcpSession.shutdown();
     process.exit(1);
   } finally {
+    if (oneShotRl) {
+      setAskUserPrompt(undefined);
+      oneShotRl.close();
+    }
     endUserTurnSkills();
   }
   await mcpSession.shutdown();

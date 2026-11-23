@@ -30,7 +30,7 @@ export function evaluateMcpToolPolicy(
     };
   }
 
-  if (request.kind === "read" || request.kind === "search") {
+  if (request.kind === "read" || request.kind === "search" || request.kind === "interactive") {
     return { action: "allow" };
   }
 

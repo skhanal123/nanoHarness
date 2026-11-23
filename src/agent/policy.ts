@@ -24,7 +24,20 @@ export type PolicyRequest = {
 /** Pluggable hook — P1-full can replace this with rules-file evaluation. */
 export type PolicyEvaluator = (request: PolicyRequest) => PolicyDecision;
 
+function evaluateAskUserPolicy(request: PolicyRequest): PolicyDecision | undefined {
+  if (request.toolName !== "ask_user") return undefined;
+  if (request.sessionMode === "one-shot" && !request.trust) {
+    return {
+      action: "deny",
+      reason: "ask_user requires an interactive REPL (or pass --trust for one-shot with a TTY)",
+    };
+  }
+  return { action: "allow" };
+}
+
 export const defaultPolicyEvaluator: PolicyEvaluator = (request) => {
+  const askUser = evaluateAskUserPolicy(request);
+  if (askUser) return askUser;
   if (request.kind === "shell") {
     const command =
       typeof request.arguments.command === "string"

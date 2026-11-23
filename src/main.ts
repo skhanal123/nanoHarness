@@ -29,6 +29,7 @@ import {
 import { loadProjectGuide } from "./guide.ts";
 import { loadSkillCatalog } from "./skills/catalog.ts";
 import { resolveOneShotUserPrompt } from "./skills/one-shot-prompt.ts";
+import { setSkillRuntime, beginUserTurnSkills, endUserTurnSkills } from "./skills/runtime.ts";
 import { assemblePrompt } from "./prompt/assemble.ts";
 import { getBashPolicyMode } from "./agent/bash-policy.ts";
 import { getSandboxMode } from "./sandbox/index.ts";
@@ -92,12 +93,13 @@ Prompt layers (fixed order in the composed system prompt; REPL and one-shot):
                       (not overridable from the workspace; see package prompts/kernel.md).
   L1 Runtime manifest Generated from this run’s CLI flags — profile, workspace path, mode, --trust,
                       bash-policy, sandbox, bash/MCP availability (facts, not essays).
+  L1.5 Skill catalog  Metadata only (name, scope, description) when skills are enabled — no SKILL.md bodies.
   R0 Default role card Shipped worker heuristics (investigate before editing, one-shot fail-closed).
   L2 Project guide    Optional <workspace>/GUIDE.md — repo-specific conventions only (max 32 KiB;
                       copy GUIDE.md.example). Does not override jail, profiles, or policy.
   Tool descriptions   On each built-in or MCP tool at invoke time — do not duplicate in GUIDE.md.
-  Precedence: your message and CLI flags beat manifest → role card → GUIDE.md → kernel for behavior;
-  harness enforcement (profile allowlists, workspace jail, denials) always wins over GUIDE.md.
+  Precedence: your message and CLI flags beat manifest → skill catalog (metadata) → role card → GUIDE.md → kernel;
+  harness enforcement (profile allowlists, workspace jail, denials) always wins over GUIDE.md and skill prose.
 
 Interactive session:
   Run nhr in a terminal (TTY stdin) for multi-turn chat; use -p for one-shot scripts/CI.
@@ -288,6 +290,13 @@ for (const line of skillCatalog.warnings) {
   console.error(line);
 }
 
+const skillsEnabled = !values["no-skills"];
+setSkillRuntime({
+  catalog: skillCatalog,
+  profile: profileArg,
+  skillsEnabled,
+});
+
 const promptBundle = assemblePrompt({
   guide: projectGuide,
   profile: profileArg,
@@ -299,6 +308,7 @@ const promptBundle = assemblePrompt({
   noBash: Boolean(values["no-bash"]),
   noMcp: Boolean(values["no-mcp"]),
   mcpServerNames: mcpSession.servers.map((s) => s.name),
+  skills: { catalog: skillCatalog, enabled: skillsEnabled },
 });
 
 const sessionOpts = {
@@ -326,12 +336,15 @@ if (oneShotRequested) {
     await mcpSession.shutdown();
     process.exit(1);
   }
+  beginUserTurnSkills(resolved.skillName);
   try {
     await runOneShot({ ...sessionOpts, prompt: resolved.prompt });
   } catch (e) {
     console.error(`nhr: ${e instanceof Error ? e.message : String(e)}`);
     await mcpSession.shutdown();
     process.exit(1);
+  } finally {
+    endUserTurnSkills();
   }
   await mcpSession.shutdown();
   process.exit(0);

@@ -5,6 +5,7 @@ const TOOL_KINDS: Record<string, ToolKind> = {
   list: "read",
   stat: "read",
   read: "read",
+  skill_read: "read",
   head: "read",
   tail: "read",
   wc: "read",

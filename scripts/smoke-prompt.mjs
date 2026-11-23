@@ -47,6 +47,7 @@ assert(noGuide.system.includes("## Instruction precedence"), "precedence in kern
 assert(SHIPPED_ROLE_IDS.includes("default"), "default role id registered");
 assert(roleCardText("default").includes("primary coding agent"), "default role card loadable");
 assert(noGuide.system.includes("Untrusted project material"), "untrusted GUIDE clause in kernel");
+assert(noGuide.system.includes("Untrusted skills"), "untrusted skills clause in kernel (US-K3)");
 assert(noGuide.system.includes("Project guide scope"), "GUIDE scope section in kernel (US-J2)");
 assert(noGuide.system.includes("<!-- nhr-runtime-manifest -->"), "manifest delimiter present");
 assert(noGuide.system.includes("profile: full"), "manifest reflects profile");

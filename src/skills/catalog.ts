@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { parseSkillFrontmatter } from "./frontmatter.ts";
+import { SKILL_MD_MAX_BYTES } from "./limits.ts";
 import {
   projectSkillsDir,
   shippedSkillsDir,
@@ -8,6 +9,8 @@ import {
   SKILL_FILE_NAME,
   userSkillsDir,
 } from "./paths.ts";
+
+export { SKILL_MD_MAX_BYTES } from "./limits.ts";
 
 export type SkillScope = "shipped" | "user" | "project";
 
@@ -31,9 +34,6 @@ export type SkillCatalog = {
 
 /** Max skills in the merged catalog (v1). */
 export const SKILL_CATALOG_MAX_ENTRIES = 128;
-
-/** Max `SKILL.md` size per skill at discovery time. */
-export const SKILL_MD_MAX_BYTES = 128 * 1024;
 
 export type LoadSkillCatalogOpts = {
   workspaceRoot: string;

@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { profileMeetsMin } from "./policy.ts";
 import type { ToolProfile } from "../tools/profiles.ts";
 import type { SkillCatalog, SkillEntry } from "./catalog.ts";
 import { skillByName } from "./catalog.ts";
@@ -18,12 +19,6 @@ export const HARNESS_SLASH_COMMANDS = new Set([
   "title",
   "skills",
 ]);
-
-const PROFILE_RANK: Record<ToolProfile, number> = {
-  "read-only": 0,
-  workspace: 1,
-  full: 2,
-};
 
 const SKILL_NAME_RE = /^[a-z0-9][a-z0-9-]*$/;
 
@@ -74,11 +69,6 @@ function readSkillMarkdownBody(entry: SkillEntry): string {
     throw new Error(`missing or invalid YAML frontmatter in ${SKILL_FILE_NAME}`);
   }
   return split.body;
-}
-
-function profileMeetsMin(current: ToolProfile, min?: ToolProfile): boolean {
-  if (!min) return true;
-  return PROFILE_RANK[current] >= PROFILE_RANK[min];
 }
 
 export type SkillInvokeResult =

@@ -28,7 +28,12 @@ const readOnlyNames = new Set(readOnly.map((t) => t.name));
 for (const name of forbiddenInReadOnly) {
   assert(!readOnlyNames.has(name), `read-only profile must not include ${name}`);
 }
-assert(readOnlyNames.has("read") && readOnlyNames.has("list"), "read-only includes lookup/read tools");
+assert(
+  readOnlyNames.has("read") &&
+    readOnlyNames.has("list") &&
+    readOnlyNames.has("skill_read"),
+  "read-only includes lookup/read tools",
+);
 
 const workspace = new Set(toolsForProfile("workspace").map((t) => t.name));
 assert(workspace.has("write") && !workspace.has("bash"), "workspace has writes, not bash");

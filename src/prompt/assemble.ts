@@ -5,10 +5,12 @@ import type { BashPolicyMode } from "../agent/bash-policy.ts";
 import type { ProjectGuideLoad } from "../guide.ts";
 import { GUIDE_DELIM_END, GUIDE_DELIM_START, GUIDE_FILE_NAME } from "../guide.ts";
 import type { SandboxMode } from "../sandbox/index.ts";
+import type { SkillCatalog } from "../skills/catalog.ts";
+import { formatSkillCatalogPromptSection } from "../skills/prompt-catalog.ts";
 import type { ToolProfile } from "../tools/profiles.ts";
 
 /** Shipped prompt stack identifier (US-J3 exposes via CLI later). */
-export const PROMPT_VERSION = "nhr-prompt/1.0.0";
+export const PROMPT_VERSION = "nhr-prompt/1.1.0";
 
 export const DEFAULT_ROLE_ID = "default";
 
@@ -32,6 +34,8 @@ export type AssemblePromptOpts = {
   noBash: boolean;
   noMcp: boolean;
   mcpServerNames: string[];
+  /** When set and enabled, L1.5 metadata catalog is inserted after the manifest (US-K3). */
+  skills?: { catalog: SkillCatalog; enabled: boolean };
 };
 
 const shippedPromptRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "prompts");
@@ -123,10 +127,17 @@ function formatProjectGuideSection(body: string): string {
   ].join("\n");
 }
 
-/** Compose kernel → manifest → role card → optional GUIDE.md (US-J1, US-J2, US-J4). */
+/** Compose kernel → manifest → optional L1.5 catalog → role card → optional GUIDE.md (US-J1, US-J2, US-J4, US-K3). */
 export function assemblePrompt(opts: AssemblePromptOpts): PromptBundle {
   const roleId = DEFAULT_ROLE_ID;
-  const parts = [kernelText(), formatManifestSection(opts), formatRoleCardSection(roleId)];
+  const parts = [kernelText(), formatManifestSection(opts)];
+
+  if (opts.skills?.enabled) {
+    const catalogSection = formatSkillCatalogPromptSection(opts.skills.catalog);
+    if (catalogSection) parts.push(catalogSection);
+  }
+
+  parts.push(formatRoleCardSection(roleId));
 
   if (opts.guide.body) {
     parts.push(formatProjectGuideSection(opts.guide.body));

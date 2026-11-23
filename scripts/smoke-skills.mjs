@@ -9,6 +9,12 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const catalogModule = pathToFileURL(join(root, "dist/skills/catalog.js")).href;
 const invokeModule = pathToFileURL(join(root, "dist/skills/invoke.js")).href;
 const oneShotModule = pathToFileURL(join(root, "dist/skills/one-shot-prompt.js")).href;
+const readModule = pathToFileURL(join(root, "dist/skills/read.js")).href;
+const runtimeModule = pathToFileURL(join(root, "dist/skills/runtime.js")).href;
+const assembleModule = pathToFileURL(join(root, "dist/prompt/assemble.js")).href;
+const { SKILL_CATALOG_START } = await import(
+  pathToFileURL(join(root, "dist/skills/prompt-catalog.js")).href
+);
 
 const { loadSkillCatalog, skillByName } = await import(catalogModule);
 const {
@@ -19,6 +25,9 @@ const {
   resolveSkillSlashLine,
 } = await import(invokeModule);
 const { resolveOneShotUserPrompt } = await import(oneShotModule);
+const { executeSkillRead, resolveUnderSkillRoot } = await import(readModule);
+const { setSkillRuntime, beginUserTurnSkills, endUserTurnSkills } = await import(runtimeModule);
+const { assemblePrompt } = await import(assembleModule);
 
 const failures = [];
 
@@ -178,6 +187,97 @@ Target $ARGUMENTS and file $1 plus $2 then $3
     invokeArgLine: "cli-arg",
   });
   assert(invokeCli.ok && invokeCli.prompt.includes("Target cli-arg"), "--invoke expands args");
+
+  const secretBody = "nhr-smoke-secret-body-9f3a";
+  const explicitDir = join(projectSkillsA, "explicit-only");
+  mkdirSync(explicitDir, { recursive: true });
+  writeFileSync(
+    join(explicitDir, "SKILL.md"),
+    `---
+name: explicit-only
+description: explicit invoke test
+disable-model-invocation: true
+---
+${secretBody}
+`,
+  );
+  const explicitCatalog = loadSkillCatalog({ workspaceRoot: workspaceA });
+  setSkillRuntime({
+    catalog: explicitCatalog,
+    profile: "read-only",
+    skillsEnabled: true,
+  });
+
+  const denyExplicit = await executeSkillRead({ name: "explicit-only" });
+  assert(!denyExplicit.ok && denyExplicit.error.includes("explicit-only"), "explicit-only denied without user invoke");
+
+  beginUserTurnSkills("explicit-only");
+  const allowExplicit = await executeSkillRead({ name: "explicit-only" });
+  endUserTurnSkills();
+  assert(allowExplicit.ok && allowExplicit.content.includes(secretBody), "explicit-only allowed after user invoke");
+
+  const profileDir = join(projectSkillsA, "needs-workspace");
+  mkdirSync(profileDir, { recursive: true });
+  writeFileSync(
+    join(profileDir, "SKILL.md"),
+    `---
+name: needs-workspace
+description: profile min test
+profile-min: workspace
+---
+body
+`,
+  );
+  const profileCatalog = loadSkillCatalog({ workspaceRoot: workspaceA });
+  setSkillRuntime({
+    catalog: profileCatalog,
+    profile: "read-only",
+    skillsEnabled: true,
+  });
+  const profileDeny = await executeSkillRead({ name: "needs-workspace" });
+  assert(!profileDeny.ok && profileDeny.error.includes("workspace"), "profile-min enforced on skill_read");
+
+  const jailDir = join(projectSkillsA, "jail-test");
+  mkdirSync(jailDir, { recursive: true });
+  writeFileSync(
+    join(jailDir, "SKILL.md"),
+    `---
+name: jail-test
+description: jail
+---
+ok
+`,
+  );
+  writeFileSync(join(jailDir, "ref.md"), "reference ok\n");
+  let escaped = false;
+  try {
+    resolveUnderSkillRoot(jailDir, "../outside");
+    escaped = true;
+  } catch {
+    /* expected */
+  }
+  assert(!escaped, "path jail rejects parent escape");
+  const refPath = resolveUnderSkillRoot(jailDir, "ref.md");
+  assert(refPath.endsWith("ref.md"), "in-skill path resolves");
+
+  const jailCatalog = loadSkillCatalog({ workspaceRoot: workspaceA });
+  const promptBundle = assemblePrompt({
+    guide: {},
+    profile: "read-only",
+    workspaceRoot: workspaceA,
+    mode: "repl",
+    trust: false,
+    bashPolicy: "prompt",
+    sandbox: "none",
+    noBash: false,
+    noMcp: true,
+    mcpServerNames: [],
+    skills: { catalog: jailCatalog, enabled: true },
+  });
+  assert(promptBundle.system.includes(SKILL_CATALOG_START), "L1.5 catalog in system prompt");
+  assert(promptBundle.system.includes("[project]"), "catalog shows scope");
+  assert(!promptBundle.system.includes(secretBody), "catalog does not leak skill body");
+  assert(promptBundle.system.includes("Untrusted skills"), "kernel documents untrusted skills");
 } finally {
   if (prevUserDir === undefined) delete process.env.NHR_USER_SKILLS_DIR;
   else process.env.NHR_USER_SKILLS_DIR = prevUserDir;

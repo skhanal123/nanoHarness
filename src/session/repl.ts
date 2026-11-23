@@ -16,6 +16,7 @@ import {
   parseSkillSlashInput,
   resolveSkillSlashLine,
 } from "../skills/invoke.ts";
+import { beginUserTurnSkills, endUserTurnSkills } from "../skills/runtime.ts";
 
 export type ReplOptions = {
   provider: Provider;
@@ -219,6 +220,7 @@ export async function runRepl(opts: ReplOptions): Promise<void> {
 
       let userContent = trimmed;
       let sessionTitleLine = trimmed;
+      let invokedSkillName: string | undefined;
       if (trimmed.startsWith("/") && opts.skillsEnabled === false && parseSkillSlashInput(trimmed)) {
         console.log("Skill catalog is disabled (--no-skills).\n");
         continue;
@@ -236,6 +238,7 @@ export async function runRepl(opts: ReplOptions): Promise<void> {
             continue;
           }
           userContent = skillResolved.userMessage;
+          invokedSkillName = skillResolved.skillName;
         }
       }
 
@@ -250,6 +253,7 @@ export async function runRepl(opts: ReplOptions): Promise<void> {
 
       messages.push({ role: "user", content: userContent });
       const lenBeforeTurn = messages.length;
+      beginUserTurnSkills(invokedSkillName);
       try {
         await runAgent({
           ...opts,
@@ -275,6 +279,8 @@ export async function runRepl(opts: ReplOptions): Promise<void> {
         console.error(
           `\nnhr: ${e instanceof Error ? e.message : String(e)}\n`,
         );
+      } finally {
+        endUserTurnSkills();
       }
       console.log("");
     }

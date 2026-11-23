@@ -78,6 +78,43 @@ try {
   const shipped = skillByName(catalogA, "explain");
   assert(shipped?.scope === "shipped", "shipped explain skill loads from package");
 
+  const review = skillByName(catalogA, "review");
+  assert(review?.scope === "shipped", "shipped review skill loads from package (US-L1)");
+  assert(review?.profileMin === "read-only", "review profile-min is read-only (US-L1)");
+
+  const reviewInvoke = resolveSkillInvoke({
+    catalog: catalogA,
+    name: "review",
+    argLine: "src/main.ts",
+    profile: "read-only",
+  });
+  assert(reviewInvoke.ok, "review invokes under read-only profile (US-L1)");
+  assert(
+    reviewInvoke.ok && reviewInvoke.userMessage.includes("src/main.ts"),
+    "review expands $ARGUMENTS (US-L1)",
+  );
+  assert(
+    reviewInvoke.ok && reviewInvoke.userMessage.includes("### Findings"),
+    "review body includes structured output (US-L1)",
+  );
+
+  const reviewDenyWorkspace = resolveSkillInvoke({
+    catalog: catalogA,
+    name: "review",
+    profile: "workspace",
+  });
+  assert(reviewDenyWorkspace.ok, "review allows workspace profile (US-L1)");
+
+  setSkillRuntime({
+    catalog: catalogA,
+    profile: "read-only",
+    skillsEnabled: true,
+  });
+  beginUserTurnSkills("review");
+  const reviewRead = await executeSkillRead({ name: "review" });
+  endUserTurnSkills();
+  assert(reviewRead.ok && reviewRead.content.includes("read-only"), "skill_read loads review under read-only (US-L1)");
+
   writeSkill(userSkills, "explain", "user override of shipped explain");
   const afterUserOverride = loadSkillCatalog({ workspaceRoot: workspaceA });
   assert(
@@ -345,6 +382,7 @@ ok
     "README documents skill merge precedence (US-K5)",
   );
   assert(readme.includes("test:skills"), "README documents test:skills (US-K5)");
+  assert(readme.includes("`review`") && readme.includes("read-only"), "README lists shipped review skill (US-L1)");
 } finally {
   if (prevUserDir === undefined) delete process.env.NHR_USER_SKILLS_DIR;
   else process.env.NHR_USER_SKILLS_DIR = prevUserDir;

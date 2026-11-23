@@ -84,6 +84,15 @@ Skills are **Agent Skills–compatible** workflow folders (`SKILL.md` plus optio
 
 Override the user skills root with `NHR_USER_SKILLS_DIR`. Only **project** skills are scoped to `--workspace`; shipped and user layers follow every run. Invalid folders are skipped with a stderr warning (session still starts).
 
+### Shipped skills (package defaults)
+
+| Skill | `profile-min` | Invoke example |
+|-------|---------------|----------------|
+| **`explain`** | — | `/explain src/foo.ts` or `nhr --invoke explain -- src/foo.ts` |
+| **`review`** | `read-only` | `/review` or `nhr -p "review PR scope" --invoke review -- src/` |
+
+Shipped bodies live under `src/capabilities/skills/` and are copied to `dist/` at build. Override any name with a user or project skill using the merge table above.
+
 ### Skills vs MCP (same repo, different surfaces)
 
 | | **Skills** | **MCP** |

@@ -115,6 +115,51 @@ try {
   endUserTurnSkills();
   assert(reviewRead.ok && reviewRead.content.includes("read-only"), "skill_read loads review under read-only (US-L1)");
 
+  const debugSkill = skillByName(catalogA, "debug");
+  assert(debugSkill?.scope === "shipped", "shipped debug skill loads from package (US-L2)");
+  assert(debugSkill?.profileMin === "read-only", "debug profile-min is read-only (US-L2)");
+
+  const debugInvoke = resolveSkillInvoke({
+    catalog: catalogA,
+    name: "debug",
+    argLine: "ENOENT on start",
+    profile: "read-only",
+  });
+  assert(debugInvoke.ok, "debug invokes under read-only profile (US-L2)");
+  assert(
+    debugInvoke.ok && debugInvoke.userMessage.includes("ENOENT on start"),
+    "debug expands $ARGUMENTS (US-L2)",
+  );
+  assert(
+    debugInvoke.ok && debugInvoke.userMessage.includes("### Hypotheses"),
+    "debug body includes structured output (US-L2)",
+  );
+  assert(
+    debugInvoke.ok &&
+      debugInvoke.userMessage.includes("`read`") &&
+      debugInvoke.userMessage.includes("`search`") &&
+      debugInvoke.userMessage.includes("`stat`"),
+    "debug prose centers read/search/stat (US-L2)",
+  );
+  assert(
+    debugInvoke.ok &&
+      debugInvoke.userMessage.includes("`full`") &&
+      debugInvoke.userMessage.includes("`bash`"),
+    "debug nudges bash only for full profile + approval (US-L2)",
+  );
+
+  const debugDenyWorkspace = resolveSkillInvoke({
+    catalog: catalogA,
+    name: "debug",
+    profile: "workspace",
+  });
+  assert(debugDenyWorkspace.ok, "debug allows workspace profile (US-L2)");
+
+  beginUserTurnSkills("debug");
+  const debugRead = await executeSkillRead({ name: "debug" });
+  endUserTurnSkills();
+  assert(debugRead.ok && debugRead.content.includes("read-only"), "skill_read loads debug under read-only (US-L2)");
+
   writeSkill(userSkills, "explain", "user override of shipped explain");
   const afterUserOverride = loadSkillCatalog({ workspaceRoot: workspaceA });
   assert(
@@ -383,6 +428,7 @@ ok
   );
   assert(readme.includes("test:skills"), "README documents test:skills (US-K5)");
   assert(readme.includes("`review`") && readme.includes("read-only"), "README lists shipped review skill (US-L1)");
+  assert(readme.includes("`debug`"), "README lists shipped debug skill (US-L2)");
 } finally {
   if (prevUserDir === undefined) delete process.env.NHR_USER_SKILLS_DIR;
   else process.env.NHR_USER_SKILLS_DIR = prevUserDir;

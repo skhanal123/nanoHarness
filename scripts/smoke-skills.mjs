@@ -1,5 +1,30 @@
 #!/usr/bin/env node
-/** Smoke tests for US-K1 / US-K5 — skill catalog merge, invoke, and --no-skills. */
+/** Smoke tests for US-K1 / US-K5 — skill catalog merge, invoke, and --no-skills; US-L4 — P0 shipped skill set. */
+
+/** Industry-default shipped skills (Phase L P0) — extend here when adding P0 skills (US-L4). */
+const P0_SHIPPED_SKILLS = [
+  {
+    name: "review",
+    profileMin: "read-only",
+    bodyMarkers: ["### Test & coverage gaps", "### Checklist (quick pass)"],
+    invokeAllow: ["read-only", "workspace"],
+    invokeDeny: [],
+  },
+  {
+    name: "debug",
+    profileMin: "read-only",
+    bodyMarkers: ["### Hypotheses", "### Repro & next steps"],
+    invokeAllow: ["read-only", "workspace"],
+    invokeDeny: [],
+  },
+  {
+    name: "test",
+    profileMin: "full",
+    bodyMarkers: ["### Failures (initial)", "### Re-run result"],
+    invokeAllow: ["full"],
+    invokeDeny: ["read-only", "workspace"],
+  },
+];
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -49,6 +74,7 @@ ${extraFrontmatter}---
 }
 
 const userSkills = mkdtempSync(join(tmpdir(), "nhr-user-skills-"));
+const p0Workspace = mkdtempSync(join(tmpdir(), "nhr-p0-ws-"));
 const workspaceA = mkdtempSync(join(tmpdir(), "nhr-ws-a-"));
 const workspaceB = mkdtempSync(join(tmpdir(), "nhr-ws-b-"));
 
@@ -58,6 +84,88 @@ process.env.NHR_USER_SKILLS_DIR = userSkills;
 try {
   writeSkill(userSkills, "shared-name", "from user layer");
   writeSkill(userSkills, "user-only", "user skill");
+
+  const p0Catalog = loadSkillCatalog({ workspaceRoot: p0Workspace });
+  for (const spec of P0_SHIPPED_SKILLS) {
+    const entry = skillByName(p0Catalog, spec.name);
+    assert(entry?.scope === "shipped", `P0 shipped skill ${spec.name} in catalog (US-L4)`);
+    assert(
+      entry?.profileMin === spec.profileMin,
+      `P0 ${spec.name} profile-min is ${spec.profileMin} (US-L4)`,
+    );
+    assert(
+      entry?.description && entry.description.length > 10,
+      `P0 ${spec.name} has catalog description metadata (US-L4)`,
+    );
+    for (const profile of spec.invokeAllow) {
+      const allowed = resolveSkillInvoke({ catalog: p0Catalog, name: spec.name, profile });
+      assert(allowed.ok, `P0 ${spec.name} invoke allowed on ${profile} (US-L4)`);
+    }
+    for (const profile of spec.invokeDeny) {
+      const denied = resolveSkillInvoke({ catalog: p0Catalog, name: spec.name, profile });
+      assert(
+        !denied.ok && denied.error.includes(spec.profileMin),
+        `P0 ${spec.name} invoke denied on ${profile} (US-L4)`,
+      );
+    }
+  }
+
+  setSkillRuntime({ catalog: p0Catalog, profile: "read-only", skillsEnabled: true });
+  for (const spec of P0_SHIPPED_SKILLS) {
+    if (spec.profileMin === "full") {
+      const denied = await executeSkillRead({ name: spec.name });
+      assert(
+        !denied.ok && denied.error.includes("full"),
+        `P0 ${spec.name} skill_read denied on read-only (US-L4)`,
+      );
+    } else {
+      const allowed = await executeSkillRead({ name: spec.name });
+      assert(allowed.ok, `P0 ${spec.name} skill_read allowed on read-only (US-L4)`);
+    }
+  }
+
+  const p0CatalogPrompt = assemblePrompt({
+    guide: {},
+    profile: "read-only",
+    workspaceRoot: p0Workspace,
+    mode: "repl",
+    trust: false,
+    bashPolicy: "prompt",
+    sandbox: "none",
+    noBash: false,
+    noMcp: true,
+    mcpServerNames: [],
+    skills: { catalog: p0Catalog, enabled: true },
+  });
+  assert(p0CatalogPrompt.system.includes(SKILL_CATALOG_START), "P0 workspace includes L1.5 catalog (US-L4)");
+  for (const spec of P0_SHIPPED_SKILLS) {
+    const entry = skillByName(p0Catalog, spec.name);
+    assert(
+      p0CatalogPrompt.system.includes(`- ${spec.name} [shipped]`),
+      `P0 ${spec.name} listed in L1.5 catalog (US-L4)`,
+    );
+    assert(
+      p0CatalogPrompt.system.includes(`profile-min: ${spec.profileMin}`),
+      `P0 ${spec.name} profile-min in L1.5 catalog (US-L4)`,
+    );
+  }
+  for (const spec of P0_SHIPPED_SKILLS) {
+    for (const marker of spec.bodyMarkers) {
+      assert(
+        !p0CatalogPrompt.system.includes(marker),
+        `P0 ${spec.name} SKILL.md body not in system (${marker}) (US-L4)`,
+      );
+    }
+  }
+  for (const spec of P0_SHIPPED_SKILLS) {
+    const e = skillByName(p0Catalog, spec.name);
+    if (e?.description) {
+      assert(
+        p0CatalogPrompt.system.includes(e.description),
+        `P0 ${spec.name} description in L1.5 catalog (US-L4)`,
+      );
+    }
+  }
 
   const projectSkillsA = join(workspaceA, ".nano", "skills");
   mkdirSync(projectSkillsA, { recursive: true });
@@ -511,6 +619,7 @@ ok
   if (prevUserDir === undefined) delete process.env.NHR_USER_SKILLS_DIR;
   else process.env.NHR_USER_SKILLS_DIR = prevUserDir;
   rmSync(userSkills, { recursive: true, force: true });
+  rmSync(p0Workspace, { recursive: true, force: true });
   rmSync(workspaceA, { recursive: true, force: true });
   rmSync(workspaceB, { recursive: true, force: true });
 }

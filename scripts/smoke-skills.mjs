@@ -160,6 +160,83 @@ try {
   endUserTurnSkills();
   assert(debugRead.ok && debugRead.content.includes("read-only"), "skill_read loads debug under read-only (US-L2)");
 
+  const testSkill = skillByName(catalogA, "test");
+  assert(testSkill?.scope === "shipped", "shipped test skill loads from package (US-L3)");
+  assert(testSkill?.profileMin === "full", "test profile-min is full (US-L3)");
+
+  const testInvokeFull = resolveSkillInvoke({
+    catalog: catalogA,
+    name: "test",
+    argLine: "npm test",
+    profile: "full",
+  });
+  assert(testInvokeFull.ok, "test invokes under full profile (US-L3)");
+  assert(
+    testInvokeFull.ok && testInvokeFull.userMessage.includes("npm test"),
+    "test expands $ARGUMENTS (US-L3)",
+  );
+  assert(
+    testInvokeFull.ok && testInvokeFull.userMessage.includes("### Failures (initial)"),
+    "test body includes structured output (US-L3)",
+  );
+  assert(
+    testInvokeFull.ok &&
+      testInvokeFull.userMessage.includes("`bash`") &&
+      testInvokeFull.userMessage.includes("`write`"),
+    "test prose centers run/fix loop on full tools (US-L3)",
+  );
+  assert(
+    testInvokeFull.ok &&
+      testInvokeFull.userMessage.includes("read-only") &&
+      testInvokeFull.userMessage.includes("workspace") &&
+      testInvokeFull.userMessage.includes("profile-min"),
+    "test documents harness profile gate — prose cannot escalate (US-L3)",
+  );
+
+  const testDenyReadOnly = resolveSkillInvoke({
+    catalog: catalogA,
+    name: "test",
+    profile: "read-only",
+  });
+  assert(
+    !testDenyReadOnly.ok && testDenyReadOnly.error.includes("full"),
+    "test deny invoke on read-only (US-L3)",
+  );
+
+  const testDenyWorkspace = resolveSkillInvoke({
+    catalog: catalogA,
+    name: "test",
+    profile: "workspace",
+  });
+  assert(
+    !testDenyWorkspace.ok && testDenyWorkspace.error.includes("full"),
+    "test deny invoke on workspace (US-L3)",
+  );
+
+  setSkillRuntime({
+    catalog: catalogA,
+    profile: "read-only",
+    skillsEnabled: true,
+  });
+  const testReadDeny = await executeSkillRead({ name: "test" });
+  assert(
+    !testReadDeny.ok && testReadDeny.error.includes("full"),
+    "skill_read denies test under read-only (US-L3)",
+  );
+
+  setSkillRuntime({
+    catalog: catalogA,
+    profile: "full",
+    skillsEnabled: true,
+  });
+  beginUserTurnSkills("test");
+  const testReadFull = await executeSkillRead({ name: "test" });
+  endUserTurnSkills();
+  assert(
+    testReadFull.ok && testReadFull.content.includes("profile-min: full"),
+    "skill_read loads test under full after invoke (US-L3)",
+  );
+
   writeSkill(userSkills, "explain", "user override of shipped explain");
   const afterUserOverride = loadSkillCatalog({ workspaceRoot: workspaceA });
   assert(
@@ -429,6 +506,7 @@ ok
   assert(readme.includes("test:skills"), "README documents test:skills (US-K5)");
   assert(readme.includes("`review`") && readme.includes("read-only"), "README lists shipped review skill (US-L1)");
   assert(readme.includes("`debug`"), "README lists shipped debug skill (US-L2)");
+  assert(readme.includes("`test`") && readme.includes("`full`"), "README lists shipped test skill (US-L3)");
 } finally {
   if (prevUserDir === undefined) delete process.env.NHR_USER_SKILLS_DIR;
   else process.env.NHR_USER_SKILLS_DIR = prevUserDir;

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-/** Smoke tests for US-K1 — skill catalog merge and workspace scoping. */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+/** Smoke tests for US-K1 / US-K5 — skill catalog merge, invoke, and --no-skills. */
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -278,6 +279,72 @@ ok
   assert(promptBundle.system.includes("[project]"), "catalog shows scope");
   assert(!promptBundle.system.includes(secretBody), "catalog does not leak skill body");
   assert(promptBundle.system.includes("Untrusted skills"), "kernel documents untrusted skills");
+  assert(
+    promptBundle.system.includes("skills: catalog") && promptBundle.system.includes("L1.5"),
+    "manifest lists enabled skill catalog (US-K5)",
+  );
+
+  const noSkillsPrompt = assemblePrompt({
+    guide: {},
+    profile: "read-only",
+    workspaceRoot: workspaceA,
+    mode: "repl",
+    trust: false,
+    bashPolicy: "prompt",
+    sandbox: "none",
+    noBash: false,
+    noMcp: true,
+    mcpServerNames: [],
+    skills: { catalog: jailCatalog, enabled: false },
+  });
+  assert(!noSkillsPrompt.system.includes(SKILL_CATALOG_START), "--no-skills omits L1.5 catalog");
+  assert(
+    noSkillsPrompt.system.includes("skills: disabled (--no-skills)"),
+    "manifest records --no-skills (US-K5)",
+  );
+
+  const disabledInvoke = resolveOneShotUserPrompt({
+    catalog: argsCatalog,
+    profile: "read-only",
+    skillsEnabled: false,
+    invokeName: "args-demo",
+    invokeArgLine: "x",
+  });
+  assert(
+    !disabledInvoke.ok && disabledInvoke.error.includes("--no-skills"),
+    "--invoke denied when skills disabled (US-K5)",
+  );
+
+  const disabledSlash = resolveOneShotUserPrompt({
+    catalog: argsCatalog,
+    profile: "read-only",
+    skillsEnabled: false,
+    prompt: "/args-demo y",
+  });
+  assert(
+    !disabledSlash.ok && disabledSlash.error.includes("--no-skills"),
+    "-p /name denied when skills disabled (US-K5)",
+  );
+
+  const cli = join(root, "dist/cli.js");
+  const help = spawnSync(process.execPath, [cli, "--help"], {
+    encoding: "utf8",
+    env: { ...process.env, NO_COLOR: "1" },
+  });
+  assert(help.status === 0, "--help exits 0");
+  assert(
+    help.stdout.includes("Skills (workflows)") && help.stdout.includes("project beats user beats shipped"),
+    "help documents skill merge alongside MCP (US-K5)",
+  );
+  assert(help.stdout.includes("test:skills"), "help points to smoke-skills npm script (US-K5)");
+
+  const readme = readFileSync(join(root, "README.md"), "utf8");
+  assert(readme.includes("Skills vs MCP"), "README contrasts skills and MCP (US-K5)");
+  assert(
+    readme.includes("project beats user beats shipped") || readme.includes("| **Highest** |"),
+    "README documents skill merge precedence (US-K5)",
+  );
+  assert(readme.includes("test:skills"), "README documents test:skills (US-K5)");
 } finally {
   if (prevUserDir === undefined) delete process.env.NHR_USER_SKILLS_DIR;
   else process.env.NHR_USER_SKILLS_DIR = prevUserDir;

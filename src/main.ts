@@ -11,6 +11,7 @@ import {
 import { buildToolset } from "./tools/registry.ts";
 import { openMcpSession } from "./mcp/session.ts";
 import { projectMcpConfigHint, userMcpConfigPathHint } from "./mcp/paths.ts";
+import { projectSkillsDirHint, userSkillsDirHint } from "./skills/paths.ts";
 import { defaultBashPolicyFor, setBashPolicyMode, type BashPolicyMode } from "./agent/bash-policy.ts";
 import { setSandboxMode, type SandboxMode } from "./sandbox/index.ts";
 import { setWorkspaceRoot } from "./tools/util.ts";
@@ -83,6 +84,15 @@ MCP extensions (stdio):
   the workspace jail applies to built-in file tools, not to extension servers.
   Authors: https://modelcontextprotocol.io/quickstart/server — see README “Add capabilities (MCP)”.
 
+Skills (workflows):
+  Agent Skills folders (SKILL.md + optional files); merged catalog is L1.5 metadata in the system prompt.
+    Shipped: package capabilities/skills/ (lowest precedence on name clash)
+    User:    ${userSkillsDirHint()}
+    Project: <workspace>/${projectSkillsDirHint()} (highest; shares .nano/ with team MCP config)
+  Name clash: project beats user beats shipped. Override user root with NHR_USER_SKILLS_DIR.
+  --no-skills  Skip catalog load; disables /skills, /<name>, --invoke, -p "/name", and skill_read.
+  Tests: scripts/smoke-skills.mjs (npm run test:skills). See README “Skills (workflows)”.
+
 Profiles:
   read-only        Lookup and read tools only (no write, edit, mkdir, bash) — suited for CI
   workspace        File tools without bash
@@ -100,6 +110,12 @@ Prompt layers (fixed order in the composed system prompt; REPL and one-shot):
   Tool descriptions   On each built-in or MCP tool at invoke time — do not duplicate in GUIDE.md.
   Precedence: your message and CLI flags beat manifest → skill catalog (metadata) → role card → GUIDE.md → kernel;
   harness enforcement (profile allowlists, workspace jail, denials) always wins over GUIDE.md and skill prose.
+
+What belongs where (GUIDE vs skills vs MCP):
+  GUIDE.md              Always-on repo conventions (style, layout, test commands) — small L2 block.
+  Skills                On-demand workflows in .nano/skills/<name>/SKILL.md (and user/shipped trees);
+                        system prompt carries metadata only; /name or skill_read loads the body.
+  MCP (mcp.json)        Real tools via stdio servers — not registered by skill or GUIDE markdown.
 
 Interactive session:
   Run nhr in a terminal (TTY stdin) for multi-turn chat; use -p for one-shot scripts/CI.

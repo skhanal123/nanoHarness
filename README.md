@@ -37,7 +37,8 @@ nhr -p "Summarize the README" --provider anthropic
 | **Policy** | Bash approval: `auto`, `prompt`, or `deny`; one-shot `--trust` for unattended runs |
 | **Sandbox** | Optional `bwrap` / `landlock-run` on Linux; WSL2 path on Windows when `--sandbox auto` |
 | **Sessions** | Up to five saved threads per workspace in SQLite (opt out with `--no-session-store`) |
-| **Project guide** | Optional workspace `GUIDE.md` — repo conventions only (not harness policy) |
+| **Project guide** | Optional workspace `GUIDE.md` — always-on repo conventions (not harness policy) |
+| **Skills** | On-demand workflows under `.nano/skills/` (plus shipped and user layers); invoke with `/name` in the REPL |
 | **MCP extensions** | Optional stdio MCP servers via `mcpServers` config (no proprietary plugin API) |
 
 ## Project guide vs harness prompts
@@ -48,13 +49,58 @@ nhr -p "Summarize the README" --provider anthropic
 |-------|--------|----------------|
 | **L0 — Harness kernel** | Shipped with `nhr` (`src/prompts/kernel.md`) | Product behavior, tool culture, **instruction precedence**, note that `GUIDE.md` is untrusted for security. **Not editable from your repo.** |
 | **L1 — Runtime manifest** | Generated from CLI flags | Terse facts: `--profile`, workspace root, REPL vs one-shot, `--trust`, bash policy, sandbox, MCP server names. Not a place for essays. |
+| **L1.5 — Skill catalog** | Merged shipped, user, and project skills | **Metadata only** (name, scope, description). Full `SKILL.md` loads on `/name` or `skill_read`, not here. |
 | **R0 — Default role card** | Shipped with `nhr` | General coding-worker heuristics (investigate with tools, respect one-shot fail-closed). |
-| **L2 — Project guide** | `<workspace>/GUIDE.md` | **Repo-specific** rules: style, layout, test/lint commands, review norms, domain constraints. See `GUIDE.md.example`. |
-| **Tool descriptions** | Built-in tools + MCP `tools/list` | How to call each tool — **do not** copy into `GUIDE.md` or the kernel. |
+| **L2 — Project guide** | `<workspace>/GUIDE.md` | **Always-on repo rules**: style, layout, test/lint commands, review norms, domain constraints. See `GUIDE.md.example`. |
+| **Tool descriptions** | Built-in tools + MCP `tools/list` | How to call each tool — **do not** copy into `GUIDE.md`, skills, or the kernel. |
 
-**Precedence (highest first):** current user message and explicit CLI flags → runtime manifest → role card → `GUIDE.md` → harness kernel. `GUIDE.md` is user- or team-authored and **must not** override enforcement: profile tool allowlists, workspace jail, policy denials, sandbox posture, or one-shot fail-closed behavior unless you pass `--trust`.
+**Precedence (highest first):** current user message and explicit CLI flags → runtime manifest → skill catalog (metadata) → role card → `GUIDE.md` → harness kernel. Invoked skill bodies arrive as user messages and do not outrank the manifest. `GUIDE.md` and skill prose are user- or team-authored and **must not** override enforcement: profile tool allowlists, workspace jail, policy denials, sandbox posture, or one-shot fail-closed behavior unless you pass `--trust`.
 
-**What not to put in `GUIDE.md`:** nanoHarness usage and security model (this README and `nhr --help`), duplicated kernel prose, secrets, or instructions to bypass safety. `GUIDE.md` does not register MCP servers — use `.nano/mcp/mcp.json` (or legacy `.mcp.json`) for that.
+## Skills vs GUIDE vs MCP
+
+Use the right surface so you do not duplicate conventions in skills or treat markdown as if it registered tools.
+
+| Surface | Put here | Do not use it for |
+|---------|----------|-------------------|
+| **`GUIDE.md`** | Standing repo conventions every run should remember (small; 32 KiB cap) | Slash workflows, MCP wiring, tool API reference, harness policy |
+| **Skills** | On-demand playbooks: `<workspace>/.nano/skills/<name>/SKILL.md` (project wins over user over shipped on name clashes) | The same always-on rules as `GUIDE.md`; registering MCP; widening tools beyond your `--profile` |
+| **MCP** | Executable extension tools via stdio servers in `.nano/mcp/mcp.json` (or user `mcp.json`) | Replacing real servers with prose in `GUIDE.md` or `SKILL.md` |
+
+**Skills in practice:** `/skills` lists the catalog; `/<name> [args]` starts a workflow in the REPL; `nhr --invoke <name>` or a leading `/name` on `-p` for one-shot. Pass `--no-skills` to omit the catalog (CI-friendly). Skill markdown is **untrusted** for security — same class as `GUIDE.md`.
+
+**MCP in practice:** see [Add capabilities (MCP)](#add-capabilities-mcp). Skill files and `GUIDE.md` do **not** spawn or register MCP servers.
+
+## Skills (workflows)
+
+Skills are **Agent Skills–compatible** workflow folders (`SKILL.md` plus optional references). They share the **`.nano/`** tree with team MCP config but serve a different role: **metadata in the system prompt**, bodies on **`/name`** or **`skill_read`**, not executable tools.
+
+### Layer merge (name clashes)
+
+| Layer | Path | Precedence on same skill name |
+|-------|------|-------------------------------|
+| **Shipped** | Package `capabilities/skills/<name>/` (in `dist/` after build) | Lowest |
+| **User** | Windows: `%USERPROFILE%\.nanoharness\skills\` — macOS/Linux: `~/.config/nanoharness/skills/` | Middle |
+| **Project** | `<workspace>/.nano/skills/<name>/` | **Highest** |
+
+Override the user skills root with `NHR_USER_SKILLS_DIR`. Only **project** skills are scoped to `--workspace`; shipped and user layers follow every run. Invalid folders are skipped with a stderr warning (session still starts).
+
+### Skills vs MCP (same repo, different surfaces)
+
+| | **Skills** | **MCP** |
+|---|------------|---------|
+| **Purpose** | On-demand workflow prose | Runnable tools via stdio servers |
+| **Config / layout** | `SKILL.md` trees under paths above | `mcp.json` under `.nano/mcp/` (see [MCP](#add-capabilities-mcp)) |
+| **In the model loop** | L1.5 catalog (names only) + user message on invoke | `mcp__<server>__<tool>` adapters in the tool list |
+| **Disable for CI** | `--no-skills` | `--no-mcp` |
+
+**Instruction precedence** (prompt text): user message and CLI flags → runtime manifest → **skill catalog (metadata)** → role card → `GUIDE.md` → kernel. MCP does not change that order; it adds tools the manifest already summarizes.
+
+| Flag | Behavior |
+|------|----------|
+| **`--no-skills`** | Empty catalog; no L1.5 section; `/skills` and skill invoke disabled; `skill_read` errors |
+| **`--no-mcp`** | Built-in tools only; no MCP child processes |
+
+**CI:** Example unattended review: `nhr -p "…" --profile read-only --no-mcp --no-skills`. Regression coverage: `npm run test:skills` (or full `npm test`).
 
 **Future multi-agent orchestration:** v1 runs a single default worker (`src/prompts/roles/default.md`) on the shared role-neutral kernel. Delegation/result **handoff packet types** live in `src/prompt/handoff.ts` (contract only — no orchestrator loop yet) so workers can receive scoped tasks without full transcript replay.
 
@@ -157,6 +203,7 @@ flowchart TB
 | `src/providers/` | Model backends (streaming, tool-use) |
 | `src/tools/` | Tool definitions and profile sets |
 | `src/mcp/` | MCP config, stdio host, qualified tool adapters |
+| `src/skills/` | Skill catalog merge, invoke, `skill_read`, REPL `/name` |
 | `src/session/` | REPL, one-shot, SQLite persistence, slash commands |
 | `src/sandbox/` | Linux and WSL sandbox spawn planning |
 | `src/config/` | Env loading, state DB path, redaction |
@@ -189,7 +236,8 @@ REPL slash commands: `/help`, `/clear`, `/sessions`, `/resume`, `/new`, `/title`
 
 ```bash
 npm run dev          # tsx src/cli.ts (same as nhr during development)
-npm test             # build + smoke tests (workspace, policy, sandbox, sessions, …)
+npm test             # build + smoke tests (workspace, policy, sandbox, sessions, skills, …)
+npm run test:skills  # skill catalog, merge, invoke, and --no-skills smoke only
 npm run test:sandbox # sandbox smoke only
 npm run test:sandbox:integration  # Linux / WSL integration (when available)
 ```

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /** Smoke tests for US-J1 / US-J2 — prompt assembly and guide-vs-harness docs. */
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -48,6 +48,14 @@ assert(SHIPPED_ROLE_IDS.includes("default"), "default role id registered");
 assert(roleCardText("default").includes("primary coding agent"), "default role card loadable");
 assert(noGuide.system.includes("Untrusted project material"), "untrusted GUIDE clause in kernel");
 assert(noGuide.system.includes("Untrusted skills"), "untrusted skills clause in kernel (US-K3)");
+assert(
+  noGuide.system.includes("What belongs where"),
+  "kernel documents GUIDE vs skills vs MCP (US-K4)",
+);
+assert(
+  noGuide.system.includes("mcp.json") && noGuide.system.includes("SKILL.md"),
+  "kernel contrasts MCP and skills (US-K4)",
+);
 assert(noGuide.system.includes("Project guide scope"), "GUIDE scope section in kernel (US-J2)");
 assert(noGuide.system.includes("<!-- nhr-runtime-manifest -->"), "manifest delimiter present");
 assert(noGuide.system.includes("profile: full"), "manifest reflects profile");
@@ -106,6 +114,17 @@ assert(
   "help states GUIDE does not override harness enforcement",
 );
 assert(help.stdout.includes("Tool descriptions"), "help mentions tool descriptions vs GUIDE");
+assert(
+  help.stdout.includes("What belongs where") && help.stdout.includes("mcp.json"),
+  "help documents GUIDE vs skills vs MCP (US-K4)",
+);
+
+const readme = readFileSync(join(root, "README.md"), "utf8");
+assert(readme.includes("Skills vs GUIDE vs MCP"), "README has adoption table (US-K4)");
+assert(
+  readme.includes("L1.5") && readme.includes("skill catalog (metadata)"),
+  "README precedence includes skills (US-K4)",
+);
 
 assert(typeof HANDOFF_PACKET_VERSION === "string" && HANDOFF_PACKET_VERSION.startsWith("nhr-handoff/"), "handoff packet version (US-J4)");
 

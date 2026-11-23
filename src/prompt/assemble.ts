@@ -98,6 +98,14 @@ function formatManifestLines(opts: AssemblePromptOpts): string[] {
     mcpLine,
   ];
 
+  if (opts.skills !== undefined) {
+    lines.push(
+      opts.skills.enabled
+        ? `skills: catalog ${opts.skills.catalog.entries.size} entries (L1.5 metadata only)`
+        : "skills: disabled (--no-skills)",
+    );
+  }
+
   if (opts.mode === "one-shot") {
     lines.push(
       opts.trust

@@ -1,11 +1,12 @@
 # Project guide (example)
 
 Copy this file to `GUIDE.md` at your **workspace root** (`--workspace`, default: cwd at startup).
-`nhr` appends it to the composed system prompt (after the harness kernel, runtime manifest, and role card).
+`nhr` appends it to the composed system prompt (after the kernel, manifest, skill catalog metadata, and role card).
 
 Keep it **repo-specific** — conventions and constraints for this codebase — not nanoHarness product docs.
-It cannot change profiles, workspace jail, sandbox, bash/MCP approval, or one-shot fail-closed behavior
-(see `nhr --help` → “Prompt layers” and the shipped harness kernel).
+**Skills** (`.nano/skills/<name>/SKILL.md`) are for on-demand workflows you invoke with `/name`; **MCP** (`mcp.json`)
+adds real tools — neither replaces this always-on guide. It cannot change profiles, workspace jail, sandbox,
+bash/MCP approval, or one-shot fail-closed behavior (see `nhr --help` and README “Skills vs GUIDE vs MCP”).
 
 ## Good topics for `GUIDE.md`
 
@@ -18,6 +19,8 @@ It cannot change profiles, workspace jail, sandbox, bash/MCP approval, or one-sh
 ## Do not put here
 
 - nanoHarness usage, flags, or security model (README / `nhr --help`).
+- Multi-step playbooks or slash-invoked workflows — use **skills** instead.
+- MCP server setup or tool API prose — use **`mcp.json`** and each tool’s schema at invoke time.
 - Long tool tutorials — tool descriptions are on the tools themselves.
 - Secrets, API keys, or instructions to bypass safety or workspace boundaries.
 - Duplicated kernel text (“prefer tools over guessing”, precedence rules, etc.).

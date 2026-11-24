@@ -179,12 +179,23 @@ assert.deepEqual(
   "merge keeps user-only and project overrides on name clash",
 );
 
-const exampleText = await readFile(join(repoRoot, "mcp.json.example"), "utf8");
-const exampleCfg = parseMcpConfigJson(exampleText, "mcp.json.example");
+const nanoExamplePath = join(repoRoot, ".nano", "mcp", "mcp.json.example");
+const nanoExampleText = await readFile(nanoExamplePath, "utf8");
+const nanoExampleCfg = parseMcpConfigJson(nanoExampleText, ".nano/mcp/mcp.json.example");
+const nanoExampleRoot = JSON.parse(nanoExampleText);
 assert.equal(
-  exampleCfg.mcpServers.example?.command,
-  "node",
-  "shipped mcp.json.example parses",
+  nanoExampleCfg.mcpServers["brave-search"]?.command,
+  "npx",
+  ".nano/mcp/mcp.json.example documents brave-search wiring",
+);
+assert.ok(
+  nanoExampleRoot.optionalMcpServers?.fetch?.command,
+  "mcp.json.example documents optional fetch starter (US-L7)",
+);
+assert.equal(
+  Object.keys(nanoExampleCfg.mcpServers).length,
+  1,
+  "shipped mcpServers enables brave-search only (US-L7)",
 );
 
 console.log("smoke-mcp: ok");

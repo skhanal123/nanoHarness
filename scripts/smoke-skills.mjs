@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** Smoke tests for US-K1 / US-K5 — skill catalog merge, invoke, and --no-skills; US-L4 — P0 shipped skill set. */
+/** Smoke tests for US-K1 / US-K5 — skill catalog merge, invoke, and --no-skills; US-L4+ — shipped skill set. */
 
 /** Industry-default shipped skills (Phase L P0) — extend here when adding P0 skills (US-L4). */
 const P0_SHIPPED_SKILLS = [
@@ -25,6 +25,27 @@ const P0_SHIPPED_SKILLS = [
     invokeDeny: ["read-only", "workspace"],
   },
 ];
+
+/** Phase L P1 shipped skills (US-L8, US-L9). */
+const P1_SHIPPED_SKILLS = [
+  {
+    name: "create-skill",
+    profileMin: "workspace",
+    bodyMarkers: ["### Scaffold checklist", "## Template"],
+    invokeAllow: ["workspace", "full"],
+    invokeDeny: ["read-only"],
+  },
+  {
+    name: "doctor",
+    profileMin: "read-only",
+    bodyMarkers: ["### Runtime manifest", "### Environment (names only)"],
+    invokeAllow: ["read-only", "workspace", "full"],
+    invokeDeny: [],
+  },
+];
+
+const L_SHIPPED_SKILLS = [...P0_SHIPPED_SKILLS, ...P1_SHIPPED_SKILLS];
+
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -86,41 +107,41 @@ try {
   writeSkill(userSkills, "user-only", "user skill");
 
   const p0Catalog = loadSkillCatalog({ workspaceRoot: p0Workspace });
-  for (const spec of P0_SHIPPED_SKILLS) {
+  for (const spec of L_SHIPPED_SKILLS) {
     const entry = skillByName(p0Catalog, spec.name);
-    assert(entry?.scope === "shipped", `P0 shipped skill ${spec.name} in catalog (US-L4)`);
+    assert(entry?.scope === "shipped", `shipped skill ${spec.name} in catalog (US-L4/L8/L9)`);
     assert(
       entry?.profileMin === spec.profileMin,
-      `P0 ${spec.name} profile-min is ${spec.profileMin} (US-L4)`,
+      `${spec.name} profile-min is ${spec.profileMin}`,
     );
     assert(
       entry?.description && entry.description.length > 10,
-      `P0 ${spec.name} has catalog description metadata (US-L4)`,
+      `${spec.name} has catalog description metadata`,
     );
     for (const profile of spec.invokeAllow) {
       const allowed = resolveSkillInvoke({ catalog: p0Catalog, name: spec.name, profile });
-      assert(allowed.ok, `P0 ${spec.name} invoke allowed on ${profile} (US-L4)`);
+      assert(allowed.ok, `${spec.name} invoke allowed on ${profile}`);
     }
     for (const profile of spec.invokeDeny) {
       const denied = resolveSkillInvoke({ catalog: p0Catalog, name: spec.name, profile });
       assert(
         !denied.ok && denied.error.includes(spec.profileMin),
-        `P0 ${spec.name} invoke denied on ${profile} (US-L4)`,
+        `${spec.name} invoke denied on ${profile}`,
       );
     }
   }
 
   setSkillRuntime({ catalog: p0Catalog, profile: "read-only", skillsEnabled: true });
-  for (const spec of P0_SHIPPED_SKILLS) {
-    if (spec.profileMin === "full") {
+  for (const spec of L_SHIPPED_SKILLS) {
+    if (spec.profileMin && spec.profileMin !== "read-only") {
       const denied = await executeSkillRead({ name: spec.name });
       assert(
-        !denied.ok && denied.error.includes("full"),
-        `P0 ${spec.name} skill_read denied on read-only (US-L4)`,
+        !denied.ok && denied.error.includes(spec.profileMin),
+        `${spec.name} skill_read denied on read-only`,
       );
     } else {
       const allowed = await executeSkillRead({ name: spec.name });
-      assert(allowed.ok, `P0 ${spec.name} skill_read allowed on read-only (US-L4)`);
+      assert(allowed.ok, `${spec.name} skill_read allowed on read-only`);
     }
   }
 
@@ -138,31 +159,31 @@ try {
     skills: { catalog: p0Catalog, enabled: true },
   });
   assert(p0CatalogPrompt.system.includes(SKILL_CATALOG_START), "P0 workspace includes L1.5 catalog (US-L4)");
-  for (const spec of P0_SHIPPED_SKILLS) {
+  for (const spec of L_SHIPPED_SKILLS) {
     const entry = skillByName(p0Catalog, spec.name);
     assert(
       p0CatalogPrompt.system.includes(`- ${spec.name} [shipped]`),
-      `P0 ${spec.name} listed in L1.5 catalog (US-L4)`,
+      `${spec.name} listed in L1.5 catalog`,
     );
     assert(
       p0CatalogPrompt.system.includes(`profile-min: ${spec.profileMin}`),
-      `P0 ${spec.name} profile-min in L1.5 catalog (US-L4)`,
+      `${spec.name} profile-min in L1.5 catalog`,
     );
   }
-  for (const spec of P0_SHIPPED_SKILLS) {
+  for (const spec of L_SHIPPED_SKILLS) {
     for (const marker of spec.bodyMarkers) {
       assert(
         !p0CatalogPrompt.system.includes(marker),
-        `P0 ${spec.name} SKILL.md body not in system (${marker}) (US-L4)`,
+        `${spec.name} SKILL.md body not in system (${marker})`,
       );
     }
   }
-  for (const spec of P0_SHIPPED_SKILLS) {
+  for (const spec of L_SHIPPED_SKILLS) {
     const e = skillByName(p0Catalog, spec.name);
     if (e?.description) {
       assert(
         p0CatalogPrompt.system.includes(e.description),
-        `P0 ${spec.name} description in L1.5 catalog (US-L4)`,
+        `${spec.name} description in L1.5 catalog`,
       );
     }
   }
@@ -320,6 +341,32 @@ try {
     !testDenyWorkspace.ok && testDenyWorkspace.error.includes("full"),
     "test deny invoke on workspace (US-L3)",
   );
+
+  const createSkill = skillByName(catalogA, "create-skill");
+  assert(createSkill?.scope === "shipped", "shipped create-skill loads (US-L8)");
+  assert(createSkill?.profileMin === "workspace", "create-skill profile-min workspace (US-L8)");
+  const createDenyRo = resolveSkillInvoke({
+    catalog: catalogA,
+    name: "create-skill",
+    profile: "read-only",
+  });
+  assert(
+    !createDenyRo.ok && createDenyRo.error.includes("workspace"),
+    "create-skill denied on read-only (US-L8)",
+  );
+  const createOkWs = resolveSkillInvoke({
+    catalog: catalogA,
+    name: "create-skill",
+    argLine: "demo-skill",
+    profile: "workspace",
+  });
+  assert(createOkWs.ok && createOkWs.userMessage.includes(".nano/skills"), "create-skill body (US-L8)");
+
+  const doctorSkill = skillByName(catalogA, "doctor");
+  assert(doctorSkill?.scope === "shipped", "shipped doctor loads (US-L9)");
+  assert(doctorSkill?.profileMin === "read-only", "doctor profile-min read-only (US-L9)");
+  const doctorInvoke = resolveSkillInvoke({ catalog: catalogA, name: "doctor", profile: "read-only" });
+  assert(doctorInvoke.ok && doctorInvoke.userMessage.includes("nhr-runtime-manifest"), "doctor body (US-L9)");
 
   setSkillRuntime({
     catalog: catalogA,
@@ -615,6 +662,8 @@ ok
   assert(readme.includes("`review`") && readme.includes("read-only"), "README lists shipped review skill (US-L1)");
   assert(readme.includes("`debug`"), "README lists shipped debug skill (US-L2)");
   assert(readme.includes("`test`") && readme.includes("`full`"), "README lists shipped test skill (US-L3)");
+  assert(readme.includes("`create-skill`") && readme.includes("`workspace`"), "README lists create-skill (US-L8)");
+  assert(readme.includes("`doctor`"), "README lists doctor skill (US-L9)");
 } finally {
   if (prevUserDir === undefined) delete process.env.NHR_USER_SKILLS_DIR;
   else process.env.NHR_USER_SKILLS_DIR = prevUserDir;

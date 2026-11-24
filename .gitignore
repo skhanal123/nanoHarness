@@ -6,6 +6,10 @@ node_modules/
 .env.*
 !.env.example
 
+# MCP secrets (commit .nano/mcp/mcp.json.example; copy to mcp.json locally)
+.nano/mcp/mcp.json
+.mcp.json
+
 # Local CLI config (see plan: user-level env path in Phase B)
 .nanoharness
 

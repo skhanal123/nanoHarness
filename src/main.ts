@@ -79,7 +79,7 @@ Options:
 
 MCP extensions (stdio):
   No nanoHarness-specific plugin API — ship a standard MCP stdio server and list it under mcpServers.
-  Config (Cursor/Claude-compatible JSON): copy mcp.json.example from the package.
+  Config (Cursor/Claude-compatible JSON): copy .nano/mcp/mcp.json.example (or see README).
     User:  ${userMcpConfigPathHint()}
     Team:  <workspace>/${projectMcpConfigHint()} (preferred) or legacy <workspace>/.mcp.json
   Project server names override the same name in the user file. Transport is stdio only in v1.

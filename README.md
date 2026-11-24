@@ -92,6 +92,8 @@ Override the user skills root with `NHR_USER_SKILLS_DIR`. Only **project** skill
 | **`review`** | `read-only` | `/review` or `nhr -p "review PR scope" --invoke review -- src/` |
 | **`debug`** | `read-only` | `/debug` or `nhr -p "trace ENOENT" --profile read-only --invoke debug -- src/cli.ts` |
 | **`test`** | `full` | `/test` or `nhr --profile full --invoke test -- npm test` (denied on `read-only` / `workspace`) |
+| **`create-skill`** | `workspace` | `/create-skill my-workflow` or `nhr --invoke create-skill -- my-workflow "short description"` |
+| **`doctor`** | `read-only` | `/doctor` or `nhr --profile read-only --invoke doctor` |
 
 Shipped bodies live under `src/capabilities/skills/` and are copied to `dist/` at build. Override any name with a user or project skill using the merge table above.
 
@@ -131,7 +133,7 @@ There is no need to fork nanoHarness or link against its codebase.
 
 ### Adopters (wire servers into `nhr`)
 
-Copy [`mcp.json.example`](mcp.json.example) and adjust paths:
+Copy [`.nano/mcp/mcp.json.example`](.nano/mcp/mcp.json.example) to `.nano/mcp/mcp.json` and adjust paths:
 
 | Layer | Path |
 |-------|------|
@@ -150,9 +152,34 @@ On session start, `nhr` spawns each configured server, runs `tools/list`, and re
 | **`--profile full`** | Typical choice when you want MCP plus bash. |
 | **One-shot (`-p`)** | High-risk MCP tools follow the same rules as bash: denied unless policy allows or you pass **`--trust`** (see `nhr --help`). |
 
-**Trust boundary:** MCP servers are **separate OS processes**. They are not confined by the harness workspace root unless the server itself enforces that. Only enable servers you trust, especially in repos with committed `.nano/mcp/mcp.json`.
+**Trust boundary:** MCP servers are **separate OS processes**. They are not confined by the harness workspace root unless the server itself enforces that. Only enable servers you trust.
 
-**CI:** With no MCP config and `--profile read-only`, one-shot runs see built-in read tools only.
+**Secrets:** MCP stdio children receive API keys from each server’s **`env`** block in `mcp.json` (not from gitignored `.env`). Do **not** commit live keys. Commit **`.nano/mcp/mcp.json.example`**; gitignore the real file (see below).
+
+| File | In git? |
+|------|--------|
+| `.nano/mcp/mcp.json.example` | Yes — wiring and placeholders |
+| `.nano/mcp/mcp.json` | **No** (gitignored) — copy the example and set `env` |
+| Root legacy `.mcp.json` | **No** when used for secrets |
+
+**CI:** With no local `mcp.json` and `--no-mcp`, one-shot runs see built-in tools only.
+
+**This repo (Brave Search):** copy [`.nano/mcp/mcp.json.example`](.nano/mcp/mcp.json.example) → `.nano/mcp/mcp.json`, set `BRAVE_API_KEY` in `env`, then run `nhr` from the project root.
+
+### Optional starters (web, GitHub, browser)
+
+`nhr` has **no built-in** `web_fetch` or `web_search` tools. To match Cursor, Copilot, or Claude Code, add **third-party stdio MCP servers** (same config shape). Nothing starts until you copy entries into `mcpServers`.
+
+[`.nano/mcp/mcp.json.example`](.nano/mcp/mcp.json.example) includes **`optionalMcpServers`** (documentation only — the harness loads **`mcpServers`**). Copy blocks you need into `mcpServers`, set secrets in gitignored `mcp.json`.
+
+| Starter | Needs | Profile / policy notes |
+|---------|--------|-------------------------|
+| **`fetch`** (`uvx mcp-server-fetch`) | [uv](https://docs.astral.sh/uv/) or Python 3.11+ | Fetches URLs (network); often `read-only`-friendly; may **prompt** / need **`--trust`** in one-shot |
+| **`brave-search`** (`@brave/brave-search-mcp-server`) | [Brave Search API key](https://brave.com/search/api/) | Web search; set `BRAVE_API_KEY` in `env` |
+| **`github`** (`ghcr.io/github/github-mcp-server`) | Docker + [PAT](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens) or see [GitHub MCP server](https://github.com/github/github-mcp-server) for OAuth/binary | Repo and API tools — treat as **high trust**; mutating tools need **`--profile full`** and REPL approval |
+| **`playwright`** (`@playwright/mcp@latest`) | Node; browser download on first run | Browser automation — **`full`** profile; separate OS process with its own network access |
+
+Patterns follow [GitHub Copilot MCP customization](https://docs.github.com/en/copilot/concepts/customizations/mcp). Commit team **wiring** in `.nano/mcp/mcp.json.example`; put API keys in a **gitignored** `mcp.json` `env` block or a user-level `mcp.json` (only when the project does not define the same server name).
 
 ## Architecture
 

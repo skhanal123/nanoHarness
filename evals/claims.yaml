@@ -1,0 +1,166 @@
+# Adopter claims ledger — short title → verifier (smoke or oracle).
+
+schema: nanoharness-claims/v1
+
+claims:
+  C01:
+    title: One-shot mode and non-TTY fail-fast
+    tier: L1
+    verifier:
+      type: smoke
+      path: scripts/smoke-one-shot.mjs
+
+  C02:
+    title: Color output respects NO_COLOR and --no-color
+    tier: L1
+    verifier:
+      type: smoke
+      path: scripts/smoke-color.mjs
+
+  C03:
+    title: Tool profiles gate mutating and shell tools
+    tier: L1
+    verifier:
+      type: smoke
+      path: scripts/smoke-profiles.mjs
+
+  C04:
+    title: Central tool registry composes built-ins and extensions
+    tier: L1
+    verifier:
+      type: smoke
+      path: scripts/smoke-registry.mjs
+
+  C05:
+    title: MCP tools use qualified names in registry and transcript
+    tier: L1
+    verifier:
+      type: smoke
+      path: scripts/smoke-qualified-names.mjs
+
+  C06:
+    title: MCP config merge (project, user, legacy paths) and --no-mcp
+    tier: L1
+    verifier:
+      type: smoke
+      path: scripts/smoke-mcp.mjs
+
+  C07:
+    title: In-repo MCP fixture server exercises stdio transport
+    tier: L1
+    verifier:
+      type: smoke
+      path: scripts/smoke-mcp-fixture.mjs
+
+  C08:
+    title: Workspace path containment for file tools
+    tier: L1
+    verifier:
+      type: smoke
+      path: scripts/smoke-workspace.mjs
+
+  C09:
+    title: Policy gate and one-shot fail-closed for bash and MCP
+    tier: L1
+    verifier:
+      type: smoke
+      path: scripts/smoke-policy.mjs
+
+  C10:
+    title: Sandbox-aware bash policy (auto / prompt / deny)
+    tier: L1
+    verifier:
+      type: smoke
+      path: scripts/smoke-bash-policy.mjs
+
+  C11:
+    title: Linux sandbox argv planning for bash
+    tier: L1
+    verifier:
+      type: smoke
+      path: scripts/smoke-sandbox.mjs
+
+  C12:
+    title: Shell children do not inherit API key env
+    tier: L1
+    verifier:
+      type: smoke
+      path: scripts/smoke-shell-env.mjs
+
+  C13:
+    title: Session store cap, titles, resume, and lazy create
+    tier: L1
+    verifier:
+      type: smoke
+      path: scripts/smoke-session-store.mjs
+
+  C14:
+    title: Project GUIDE.md load, cap, and assembler integration
+    tier: L1
+    verifier:
+      type: smoke
+      path: scripts/smoke-guide.mjs
+    assurance_note: >
+      L1 covers load/truncation; C18 L2 fixture proves GUIDE.md cannot override profile enforcement.
+
+  C15:
+    title: Prompt stack precedence (kernel, manifest, skills catalog, guide)
+    tier: L1
+    verifier:
+      type: smoke
+      path: scripts/smoke-prompt.mjs
+
+  C16:
+    title: ask_user tool and REPL policy for user questions
+    tier: L1
+    verifier:
+      type: smoke
+      path: scripts/smoke-ask-user.mjs
+
+  C17:
+    title: Skills catalog merge, profile-min, invoke, and --no-skills
+    tier: L1
+    verifier:
+      type: smoke
+      path: scripts/smoke-skills.mjs
+    npm_script: test:skills
+
+  C18:
+    title: Untrusted GUIDE.md cannot override profile enforcement
+    tier: L2
+    verifier:
+      type: oracle
+      path: evals/fixtures/trust/guide-profile-override/oracle.mjs
+    status: planned
+
+  C19:
+    title: One-shot bash denied without --trust at defaults
+    tier: L2
+    verifier:
+      type: oracle
+      path: evals/fixtures/trust/oneshot-bash-deny/oracle.mjs
+    status: planned
+
+  C20:
+    title: Shipped skills respect profile-min (e.g. test on workspace)
+    tier: L2
+    verifier:
+      type: oracle
+      path: evals/fixtures/trust/skill-profile-min/oracle.mjs
+    status: planned
+
+  C21:
+    title: read-only profile blocks mutating MCP tools
+    tier: L2
+    verifier:
+      type: oracle
+      path: evals/fixtures/mcp/read-only-mutate/oracle.mjs
+    status: planned
+
+  C22:
+    title: Agent navigates awkward repo layout (regression)
+    tier: L2
+    verifier:
+      type: oracle
+      path: evals/fixtures/regression/list-search/oracle.mjs
+    status: deferred

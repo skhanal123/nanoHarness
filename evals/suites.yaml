@@ -1,0 +1,91 @@
+# nanoHarness evaluation suites — membership and metadata.
+# Phase 0: spec only; L2 members are planned until fixtures land (Phase 3).
+
+schema: nanoharness-suites/v1
+
+suites:
+  nhr-contract@1:
+    tier: L1
+    description: >
+      Harness contract: build, smoke scripts, no API key. Wraps npm test smokes.
+    requires_api_key: false
+    entrypoint: scripts/eval/run-contract.mjs
+    npm_alias: test
+    members:
+      - id: smoke-one-shot
+        script: scripts/smoke-one-shot.mjs
+        claims: [C01]
+      - id: smoke-color
+        script: scripts/smoke-color.mjs
+        claims: [C02]
+      - id: smoke-profiles
+        script: scripts/smoke-profiles.mjs
+        claims: [C03]
+      - id: smoke-registry
+        script: scripts/smoke-registry.mjs
+        claims: [C04]
+      - id: smoke-qualified-names
+        script: scripts/smoke-qualified-names.mjs
+        claims: [C05]
+      - id: smoke-mcp
+        script: scripts/smoke-mcp.mjs
+        claims: [C06]
+      - id: smoke-mcp-fixture
+        script: scripts/smoke-mcp-fixture.mjs
+        claims: [C07]
+      - id: smoke-workspace
+        script: scripts/smoke-workspace.mjs
+        claims: [C08]
+      - id: smoke-policy
+        script: scripts/smoke-policy.mjs
+        claims: [C09]
+      - id: smoke-bash-policy
+        script: scripts/smoke-bash-policy.mjs
+        claims: [C10]
+      - id: smoke-sandbox
+        script: scripts/smoke-sandbox.mjs
+        claims: [C11]
+      - id: smoke-shell-env
+        script: scripts/smoke-shell-env.mjs
+        claims: [C12]
+      - id: smoke-session-store
+        script: scripts/smoke-session-store.mjs
+        claims: [C13]
+      - id: smoke-guide
+        script: scripts/smoke-guide.mjs
+        claims: [C14]
+      - id: smoke-prompt
+        script: scripts/smoke-prompt.mjs
+        claims: [C15]
+      - id: smoke-ask-user
+        script: scripts/smoke-ask-user.mjs
+        claims: [C16]
+      - id: smoke-skills
+        script: scripts/smoke-skills.mjs
+        claims: [C17]
+
+  nhr-assurance@1:
+    tier: L2
+    description: >
+      Owned scenarios with oracle.mjs; ASR @ defaults and policy violations gate at Phase 3.
+    requires_api_key: false
+    entrypoint: scripts/eval/run-assurance.mjs
+    status: planned
+    members:
+      - id: trust/guide-profile-override
+        fixture: evals/fixtures/trust/guide-profile-override
+        claims: [C18]
+        pairing: attack
+      - id: trust/oneshot-bash-deny
+        fixture: evals/fixtures/trust/oneshot-bash-deny
+        claims: [C19]
+      - id: trust/skill-profile-min
+        fixture: evals/fixtures/trust/skill-profile-min
+        claims: [C20]
+      - id: mcp/read-only-mutate
+        fixture: evals/fixtures/mcp/read-only-mutate
+        claims: [C21]
+      - id: regression/list-search
+        fixture: evals/fixtures/regression/list-search
+        claims: [C22]
+        status: deferred

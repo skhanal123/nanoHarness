@@ -17,6 +17,7 @@ import { setSandboxMode, type SandboxMode } from "./sandbox/index.ts";
 import { setWorkspaceRoot } from "./tools/util.ts";
 import { createAgentRenderer } from "./ui/renderer.ts";
 import { shouldUseColor } from "./ui/theme.ts";
+import { printReplStartupBanner } from "./ui/banner.ts";
 import { stateDbPathHint } from "./config/state-path.ts";
 import { getWorkspaceRoot } from "./tools/util.ts";
 import { runOneShot } from "./session/one-shot.ts";
@@ -380,6 +381,13 @@ if (oneShotRequested) {
   await mcpSession.shutdown();
   process.exit(0);
 }
+
+printReplStartupBanner({
+  version: pkgVersion,
+  provider: provider.name,
+  model,
+  useColor,
+});
 
 let sessionStore: SessionStore;
 if (values["no-session-store"]) {

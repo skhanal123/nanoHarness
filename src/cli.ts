@@ -9,6 +9,20 @@ const { engines } = JSON.parse(
 );
 const requiredNode = engines?.node ?? ">=20";
 
+const emitWarning = process.emitWarning.bind(process);
+process.emitWarning = ((warning, ...args: unknown[]) => {
+  const message =
+    typeof warning === "string"
+      ? warning
+      : warning instanceof Error
+        ? warning.message
+        : "";
+  if (message.includes("SQLite is an experimental feature")) {
+    return;
+  }
+  return (emitWarning as (...a: unknown[]) => void)(warning, ...args);
+}) as typeof process.emitWarning;
+
 function nodeMajor(version: string): number {
   return parseInt(version.split(".")[0], 10);
 }

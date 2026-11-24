@@ -118,9 +118,6 @@ export async function runRepl(opts: ReplOptions): Promise<void> {
   setAskUserPrompt(createReplAskUserPrompt(rl, { useColor: opts.useColor }));
 
   const theme = createTheme(Boolean(opts.useColor));
-  console.log(
-    `nanoHarness interactive (${opts.provider.name}, ${opts.model}). /help for commands, /exit or Ctrl+D to quit.\n`,
-  );
   if (store?.enabled && sessionId && messages.length > 0) {
     printActiveSessionChrome(store, sessionId, theme);
   }

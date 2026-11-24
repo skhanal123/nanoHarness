@@ -9,7 +9,8 @@
     "test": "npm run build && node scripts/smoke-one-shot.mjs && node scripts/smoke-color.mjs && node scripts/smoke-profiles.mjs && node scripts/smoke-registry.mjs && node scripts/smoke-qualified-names.mjs && node scripts/smoke-mcp.mjs && node scripts/smoke-mcp-fixture.mjs && node scripts/smoke-workspace.mjs && node scripts/smoke-policy.mjs && node scripts/smoke-bash-policy.mjs && node scripts/smoke-sandbox.mjs && node scripts/smoke-shell-env.mjs && node scripts/smoke-session-store.mjs && node scripts/smoke-guide.mjs && node scripts/smoke-prompt.mjs && node scripts/smoke-ask-user.mjs && node scripts/smoke-skills.mjs",
     "test:skills": "npm run build && node scripts/smoke-skills.mjs",
     "test:sandbox": "npm run build && node scripts/smoke-sandbox.mjs",
-    "test:sandbox:integration": "npm run build && node scripts/integration-sandbox-linux.mjs && node scripts/integration-sandbox-wsl.mjs"
+    "test:sandbox:integration": "npm run build && node scripts/integration-sandbox-linux.mjs && node scripts/integration-sandbox-wsl.mjs",
+    "eval": "npm run build && node scripts/eval/report.mjs"
   },
   "keywords": [],
   "author": "",
@@ -35,7 +36,8 @@
   "devDependencies": {
     "@types/node": "^26.6.3",
     "tsx": "^4.23.15",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "yaml": "^2.8.1"
   },
   "bin": {
     "nhr": "dist/cli.js"

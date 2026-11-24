@@ -13,6 +13,12 @@ node_modules/
 # Local CLI config (see plan: user-level env path in Phase B)
 .nanoharness
 
+# Eval run artifacts (CI uploads; keep out of git)
+evals/.cache/
+evals/results/
+evals/junit.xml
+evals/summary.md
+
 # Build output
 dist/
 *.tgz

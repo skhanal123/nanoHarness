@@ -24,6 +24,7 @@ export function runContractSuite() {
       duration_ms: ran.duration_ms,
       exit_code: ran.exit_code,
       claims: spec.claims ?? [],
+      ...(ran.assertions ? { assertions: ran.assertions } : {}),
       ...(ran.message ? { message: ran.message } : {}),
     });
   }

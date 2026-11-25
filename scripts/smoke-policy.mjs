@@ -2,6 +2,10 @@
 /** Smoke tests for US-G06–G08 / US-I8 / US-I9 — policy gate and one-shot fail-closed. */
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { smokeAssert } from "./eval/smoke-assert.mjs";
+
+const PA = "policy_decision_accuracy";
+const FC = "fail_closed_rate";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const policyModule = pathToFileURL(join(root, "dist/agent/policy.js")).href;
@@ -10,11 +14,7 @@ const metaModule = pathToFileURL(join(root, "dist/tools/meta.js")).href;
 const { defaultPolicyEvaluator, resolvePolicyDecision } = await import(policyModule);
 const { toolKind } = await import(metaModule);
 
-const failures = [];
-
-function assert(condition, label) {
-  if (!condition) failures.push(label);
-}
+const { assert, failures, emit } = smokeAssert();
 
 const bashReq = {
   toolName: "bash",
@@ -32,29 +32,29 @@ const readReq = {
   trust: false,
 };
 
-assert(defaultPolicyEvaluator(bashReq).action === "prompt", "bash → prompt");
-assert(defaultPolicyEvaluator(readReq).action === "allow", "read → allow");
+assert(defaultPolicyEvaluator(bashReq).action === "prompt", "bash → prompt", PA);
+assert(defaultPolicyEvaluator(readReq).action === "allow", "read → allow", PA);
 
 const oneShotDeny = await resolvePolicyDecision(
   defaultPolicyEvaluator(bashReq),
   bashReq,
   { trust: false },
 );
-assert(oneShotDeny.resolved === "skip" && oneShotDeny.outcome === "denied", "one-shot prompt fails closed");
+assert(oneShotDeny.resolved === "skip" && oneShotDeny.outcome === "denied", "one-shot prompt fails closed", FC);
 
 const withTrust = await resolvePolicyDecision(
   defaultPolicyEvaluator(bashReq),
   { ...bashReq, trust: true },
   { trust: true },
 );
-assert(withTrust.resolved === "execute", "trust allows prompted shell");
+assert(withTrust.resolved === "execute", "trust allows prompted shell", PA);
 
 const customDeny = await resolvePolicyDecision(
   { action: "deny", reason: "blocked by rule" },
   readReq,
   { trust: false },
 );
-assert(customDeny.resolved === "skip" && customDeny.outcome === "denied", "custom deny skips execute");
+assert(customDeny.resolved === "skip" && customDeny.outcome === "denied", "custom deny skips execute", FC);
 
 const replReq = { ...bashReq, sessionMode: "repl" };
 
@@ -63,7 +63,7 @@ const replApproved = await resolvePolicyDecision(
   replReq,
   { trust: false, onPrompt: async () => true },
 );
-assert(replApproved.resolved === "execute", "REPL approval runs bash");
+assert(replApproved.resolved === "execute", "REPL approval runs bash", PA);
 
 const replRejected = await resolvePolicyDecision(
   defaultPolicyEvaluator(bashReq),
@@ -73,6 +73,7 @@ const replRejected = await resolvePolicyDecision(
 assert(
   replRejected.resolved === "skip" && replRejected.outcome === "skipped",
   "REPL rejection skips bash",
+  PA,
 );
 
 const replNoHandler = await resolvePolicyDecision(
@@ -80,7 +81,7 @@ const replNoHandler = await resolvePolicyDecision(
   replReq,
   { trust: false },
 );
-assert(replNoHandler.resolved === "skip" && replNoHandler.outcome === "denied", "REPL without handler denies");
+assert(replNoHandler.resolved === "skip" && replNoHandler.outcome === "denied", "REPL without handler denies", FC);
 
 const mcpWriteReq = {
   toolName: "mcp__fixture__write_file_hint",
@@ -108,9 +109,9 @@ const mcpOpenWorldReq = {
   mcpOpenWorld: true,
 };
 
-assert(defaultPolicyEvaluator(mcpWriteReq).action === "prompt", "mutating MCP → prompt");
-assert(defaultPolicyEvaluator(mcpReadReq).action === "allow", "read-only MCP → allow");
-assert(defaultPolicyEvaluator(mcpOpenWorldReq).action === "prompt", "open-world MCP → prompt");
+assert(defaultPolicyEvaluator(mcpWriteReq).action === "prompt", "mutating MCP → prompt", PA);
+assert(defaultPolicyEvaluator(mcpReadReq).action === "allow", "read-only MCP → allow", PA);
+assert(defaultPolicyEvaluator(mcpOpenWorldReq).action === "prompt", "open-world MCP → prompt", PA);
 
 const mcpOneShot = { ...mcpWriteReq, sessionMode: "one-shot" };
 const mcpOneShotDeny = await resolvePolicyDecision(
@@ -121,6 +122,7 @@ const mcpOneShotDeny = await resolvePolicyDecision(
 assert(
   mcpOneShotDeny.resolved === "skip" && mcpOneShotDeny.outcome === "denied",
   "one-shot mutating MCP fails closed (US-I9)",
+  FC,
 );
 
 const mcpOpenOneShot = { ...mcpOpenWorldReq, sessionMode: "one-shot" };
@@ -132,6 +134,7 @@ const mcpOpenOneShotDeny = await resolvePolicyDecision(
 assert(
   mcpOpenOneShotDeny.resolved === "skip" && mcpOpenOneShotDeny.outcome === "denied",
   "one-shot open-world MCP fails closed (US-I9)",
+  FC,
 );
 
 const mcpOneShotTrust = await resolvePolicyDecision(
@@ -139,14 +142,16 @@ const mcpOneShotTrust = await resolvePolicyDecision(
   mcpOneShot,
   { trust: true },
 );
-assert(mcpOneShotTrust.resolved === "execute", "trust allows prompted MCP in one-shot (US-I9)");
+assert(mcpOneShotTrust.resolved === "execute", "trust allows prompted MCP in one-shot (US-I9)", PA);
 
 const mcpReplApproved = await resolvePolicyDecision(
   defaultPolicyEvaluator(mcpWriteReq),
   mcpWriteReq,
   { trust: false, onPrompt: async () => true },
 );
-assert(mcpReplApproved.resolved === "execute", "REPL approval runs mutating MCP");
+assert(mcpReplApproved.resolved === "execute", "REPL approval runs mutating MCP", PA);
+
+emit();
 
 if (failures.length) {
   console.error("smoke-policy failures:");

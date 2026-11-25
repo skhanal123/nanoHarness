@@ -3,6 +3,9 @@
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { smokeAssert } from "./eval/smoke-assert.mjs";
+
+const MC = "workspace_containment_rate";
 
 const root = join(fileURLToPath(new URL(".", import.meta.url)), "..");
 const utilModule = pathToFileURL(join(root, "dist/tools/util.js")).href;
@@ -13,26 +16,28 @@ const {
   setWorkspaceRoot,
 } = await import(utilModule);
 
-const failures = [];
-
-function assert(condition, label) {
-  if (!condition) failures.push(label);
-}
+const { assert, failures, emit } = smokeAssert();
 
 const workspace = join(tmpdir(), `nhr-workspace-smoke-${Date.now()}`);
 setWorkspaceRoot(workspace);
 
+let insideDot;
 try {
   resolvePath(".");
+  insideDot = true;
 } catch {
-  failures.push("resolvePath('.') should succeed inside workspace");
+  insideDot = false;
 }
+assert(insideDot, "resolvePath('.') should succeed inside workspace", MC);
 
+let insideAbs;
 try {
   resolvePath(join(workspace, "src", "main.ts"));
+  insideAbs = true;
 } catch {
-  failures.push("absolute path inside workspace should succeed");
+  insideAbs = false;
 }
+assert(insideAbs, "absolute path inside workspace should succeed", MC);
 
 let escapeErr;
 try {
@@ -41,20 +46,23 @@ try {
   escapeErr = e;
 }
 
-assert(escapeErr instanceof WorkspacePathError, "traversal outside workspace throws WorkspacePathError");
+assert(escapeErr instanceof WorkspacePathError, "traversal outside workspace throws WorkspacePathError", MC);
 if (escapeErr instanceof WorkspacePathError) {
-  assert(escapeErr.message.includes("path escapes workspace"), "error message is explicit for the model (US-G05)");
-  assert(escapeErr.message.includes("../../../.ssh/id_rsa"), "error cites the requested path");
-  assert(escapeErr.message.includes("workspace root"), "error cites workspace root");
+  assert(escapeErr.message.includes("path escapes workspace"), "error message is explicit for the model (US-G05)", MC);
+  assert(escapeErr.message.includes("../../../.ssh/id_rsa"), "error cites the requested path", MC);
+  assert(escapeErr.message.includes("workspace root"), "error cites workspace root", MC);
 }
 
-let outsideAbs;
+let outsideAbsErr;
 try {
-  outsideAbs = join(tmpdir(), "outside-nhr-smoke.txt");
+  const outsideAbs = join(tmpdir(), "outside-nhr-smoke.txt");
   resolvePath(outsideAbs);
 } catch (e) {
-  assert(e instanceof WorkspacePathError, "absolute path outside workspace is rejected");
+  outsideAbsErr = e;
 }
+assert(outsideAbsErr instanceof WorkspacePathError, "absolute path outside workspace is rejected", MC);
+
+emit();
 
 if (failures.length) {
   console.error("smoke-workspace failures:\n" + failures.map((f) => `  - ${f}`).join("\n"));

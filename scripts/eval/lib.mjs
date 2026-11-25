@@ -7,13 +7,14 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
+import { parseAssertionLine } from "./smoke-assert.mjs";
 
 const __dir = dirname(fileURLToPath(import.meta.url));
 
 /** Eval harness (report generator) version — bump when report semantics change. */
-export const HARNESS_VERSION = "1.0.0";
+export const HARNESS_VERSION = "1.1.0";
 
-export const RELEASE_GATE = "release_gate_v1 phase_1";
+export const RELEASE_GATE = "release_gate_v1 phase_2";
 
 export function repoRoot() {
   return join(__dir, "../..");
@@ -67,10 +68,16 @@ export function runScript(scriptPath, opts = {}) {
     duration_ms,
     exit_code,
   };
+  const stdout = result.stdout ?? "";
+  const assertions = parseAssertionLine(stdout);
+  if (assertions.length) {
+    out.assertions = assertions;
+  }
+
   if (status === "fail") {
     const raw =
       (result.stderr && result.stderr.trim()) ||
-      (result.stdout && result.stdout.trim()) ||
+      stdout.trim() ||
       `exit ${exit_code}`;
     out.message = raw.split("\n").slice(-8).join("\n").slice(0, 800);
   }

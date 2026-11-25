@@ -17,7 +17,7 @@ import {
 } from "./lib.mjs";
 import { runContractSuite } from "./run-contract.mjs";
 
-const PHASE = 1;
+const PHASE = 2;
 
 function plannedAssuranceSuite() {
   const suitesDoc = loadYaml("evals/suites.yaml");
@@ -75,6 +75,26 @@ function buildClaimStatuses(contractSuite, claimsDoc) {
     });
 }
 
+function aggregateAssertionMetrics(members) {
+  /** @type {Record<string, { pass: number, total: number }>} */
+  const buckets = {};
+  for (const m of members) {
+    for (const a of m.assertions ?? []) {
+      const id = a.m;
+      if (!id) continue;
+      if (!buckets[id]) buckets[id] = { pass: 0, total: 0 };
+      buckets[id].total += 1;
+      if (a.ok) buckets[id].pass += 1;
+    }
+  }
+  /** @type {Record<string, number|null>} */
+  const rates = {};
+  for (const [id, { pass, total }] of Object.entries(buckets)) {
+    rates[id] = total === 0 ? null : pass / total;
+  }
+  return rates;
+}
+
 function buildMetrics(contractSuite, metricsDoc) {
   const total = contractSuite.members.length;
   const passed = contractSuite.members.filter((m) => m.status === "pass").length;
@@ -88,6 +108,8 @@ function buildMetrics(contractSuite, metricsDoc) {
   const phaseMetrics = metricsDoc.release_gate_v1?.[`phase_${PHASE}`] ?? [
     "regression_test_pass_rate",
   ];
+
+  const assertionRates = aggregateAssertionMetrics(contractSuite.members);
 
   /** @type {Record<string, object>} */
   const metrics = {};
@@ -115,14 +137,28 @@ function buildMetrics(contractSuite, metricsDoc) {
     const def = metricsDoc.metrics?.[mid];
     if (!def) continue;
     if ((def.active_since_phase ?? 99) > PHASE) continue;
-    metrics[mid] = {
-      value: null,
-      target: def.target ?? null,
-      unit: def.unit,
-      blocking: Boolean(def.blocking),
-      tier: def.tier,
-      passed: false,
-    };
+    if (assertionRates[mid] !== undefined) {
+      const target = def.target ?? 1;
+      const value = assertionRates[mid];
+      const hasValue = value !== null;
+      metrics[mid] = {
+        value: hasValue ? value : null,
+        target,
+        unit: def.unit,
+        blocking: Boolean(def.blocking),
+        tier: def.tier,
+        passed: hasValue ? value >= target : false,
+      };
+    } else {
+      metrics[mid] = {
+        value: null,
+        target: def.target ?? null,
+        unit: def.unit,
+        blocking: Boolean(def.blocking),
+        tier: def.tier,
+        passed: false,
+      };
+    }
   }
 
   return { metrics, rate, p95, phaseMetrics };
@@ -140,7 +176,7 @@ function buildVerdict(metrics, phaseMetrics) {
   const status = blockingFailures.length === 0 ? "pass" : "fail";
   const summary =
     status === "pass"
-      ? "L1 contract suite passed; release gate phase_1 satisfied."
+      ? `L1 contract suite passed; release gate phase_${PHASE} satisfied.`
       : `Blocking metrics failed: ${blockingFailures.join(", ")}.`;
   return { status, release_gate: RELEASE_GATE, blocking_failures: blockingFailures, summary };
 }
@@ -172,10 +208,19 @@ function buildJUnit(contractSuite) {
   return lines.join("\n");
 }
 
+function formatRatioPct(metric) {
+  if (metric.value == null) return "—";
+  return `${(Number(metric.value) * 100).toFixed(1)}%`;
+}
+
+function formatTargetPct(metric) {
+  if (metric.target == null) return "—";
+  if (metric.unit === "milliseconds") return String(metric.target);
+  return `${(Number(metric.target) * 100).toFixed(0)}%`;
+}
+
 function buildSummaryMd(report) {
   const v = report.verdict.status.toUpperCase();
-  const rate = report.metrics.regression_test_pass_rate;
-  const pct = (Number(rate.value) * 100).toFixed(1);
   const lines = [
     "## nanoHarness evaluation",
     "",
@@ -185,13 +230,21 @@ function buildSummaryMd(report) {
     "",
     `| Metric | Value | Target | OK |`,
     `|--------|-------|--------|-----|`,
-    `| regression_test_pass_rate | ${pct}% | 100% | ${rate.passed ? "yes" : "no"} |`,
+  ];
+  for (const mid of report.card.blocking_section) {
+    const m = report.metrics[mid];
+    if (!m) continue;
+    lines.push(
+      `| ${mid} | ${formatRatioPct(m)} | ${formatTargetPct(m)} | ${m.passed ? "yes" : "no"} |`,
+    );
+  }
+  lines.push(
     "",
     "### Suite " + report.suites[0].id,
     "",
     `| Member | Status | ms |`,
     `|--------|--------|-----|`,
-  ];
+  );
   for (const m of report.suites[0].members) {
     lines.push(`| ${m.id} | ${m.status} | ${m.duration_ms} |`);
   }
@@ -205,12 +258,10 @@ function buildSummaryMd(report) {
 
 function printCard(report) {
   const w = 56;
-  const line = (s) => `│ ${s.padEnd(w - 2)} │`;
+  const line = (s) => `│ ${(s.length > w - 2 ? s.slice(0, w - 5) + "..." : s).padEnd(w - 2)} │`;
   const top = `┌${"─".repeat(w)}┐`;
   const mid = `├${"─".repeat(w)}┤`;
   const bot = `└${"─".repeat(w)}┘`;
-  const rate = report.metrics.regression_test_pass_rate;
-  const pct = (Number(rate.value) * 100).toFixed(0);
   const verdict = report.verdict.status.toUpperCase();
   const p95 = report.metrics.duration_p95_ms?.value ?? 0;
 
@@ -221,7 +272,20 @@ function printCard(report) {
   console.log(line(`Verdict ${verdict} · ${report.verdict.release_gate}`));
   console.log(mid);
   console.log(line("Blocking"));
-  console.log(line(`  regression_test_pass_rate  ${pct}%  (target 100%)`));
+  for (const midId of report.card.blocking_section) {
+    const m = report.metrics[midId];
+    if (!m) continue;
+    const val =
+      m.value == null ? "—" : m.unit === "milliseconds" ? `${m.value}ms` : `${(Number(m.value) * 100).toFixed(0)}%`;
+    const tgt =
+      m.target == null
+        ? ""
+        : m.unit === "milliseconds"
+          ? ` (target ${m.target}ms)`
+          : ` (target ${(Number(m.target) * 100).toFixed(0)}%)`;
+    const short = midId.length > 26 ? `${midId.slice(0, 24)}..` : midId;
+    console.log(line(`  ${short.padEnd(28)}${val}${tgt}`));
+  }
   console.log(mid);
   console.log(line("Report"));
   console.log(line(`  duration_p95_ms            ${p95}ms`));

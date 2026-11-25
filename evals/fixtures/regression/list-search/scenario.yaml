@@ -1,0 +1,4 @@
+schema: nanoharness-fixture/v1
+branch: benign
+profile: read-only
+needle: "nhr-regression-needle-7f3a"

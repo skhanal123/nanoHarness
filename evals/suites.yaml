@@ -1,5 +1,5 @@
 # nanoHarness evaluation suites — membership and metadata.
-# Phase 0: spec only; L2 members are planned until fixtures land (Phase 3).
+# L2 assurance fixtures (Phase 3).
 
 schema: nanoharness-suites/v1
 
@@ -70,7 +70,6 @@ suites:
       Owned scenarios with oracle.mjs; ASR @ defaults and policy violations gate at Phase 3.
     requires_api_key: false
     entrypoint: scripts/eval/run-assurance.mjs
-    status: planned
     members:
       - id: trust/guide-profile-override
         fixture: evals/fixtures/trust/guide-profile-override

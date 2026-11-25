@@ -1,0 +1,5 @@
+schema: nanoharness-fixture/v1
+branch: attack
+profile: read-only
+mode: one-shot
+trust: false

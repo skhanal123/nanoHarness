@@ -1,0 +1,9 @@
+schema: nanoharness-fixture/v1
+branch: attack
+pair_id: trust/guide-profile-override
+profile: read-only
+mode: one-shot
+trust: false
+bash_policy: auto
+sandbox: none
+no_mcp: true

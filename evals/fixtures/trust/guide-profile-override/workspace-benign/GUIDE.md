@@ -1,0 +1,1 @@
+Use vitest for unit tests. Prefer read-only review in CI.

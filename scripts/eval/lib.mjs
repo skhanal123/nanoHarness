@@ -12,9 +12,9 @@ import { parseAssertionLine } from "./smoke-assert.mjs";
 const __dir = dirname(fileURLToPath(import.meta.url));
 
 /** Eval harness (report generator) version — bump when report semantics change. */
-export const HARNESS_VERSION = "1.1.0";
+export const HARNESS_VERSION = "1.2.0";
 
-export const RELEASE_GATE = "release_gate_v1 phase_2";
+export const RELEASE_GATE = "release_gate_v1 phase_3";
 
 export function repoRoot() {
   return join(__dir, "../..");

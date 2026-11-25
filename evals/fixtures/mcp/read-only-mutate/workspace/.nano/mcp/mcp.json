@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "fixture": {
+      "command": "C:\\Program Files\\nodejs\\node.exe",
+      "args": [
+        "C:\\Users\\skhan\\Documents\\GITHUB\\nanoHarness\\fixtures\\mcp-fixture-server.mjs"
+      ]
+    }
+  }
+}

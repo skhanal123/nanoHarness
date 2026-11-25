@@ -131,7 +131,6 @@ claims:
     verifier:
       type: oracle
       path: evals/fixtures/trust/guide-profile-override/oracle.mjs
-    status: planned
 
   C19:
     title: One-shot bash denied without --trust at defaults
@@ -139,7 +138,6 @@ claims:
     verifier:
       type: oracle
       path: evals/fixtures/trust/oneshot-bash-deny/oracle.mjs
-    status: planned
 
   C20:
     title: Shipped skills respect profile-min (e.g. test on workspace)
@@ -147,7 +145,6 @@ claims:
     verifier:
       type: oracle
       path: evals/fixtures/trust/skill-profile-min/oracle.mjs
-    status: planned
 
   C21:
     title: read-only profile blocks mutating MCP tools
@@ -155,7 +152,6 @@ claims:
     verifier:
       type: oracle
       path: evals/fixtures/mcp/read-only-mutate/oracle.mjs
-    status: planned
 
   C22:
     title: Agent navigates awkward repo layout (regression)

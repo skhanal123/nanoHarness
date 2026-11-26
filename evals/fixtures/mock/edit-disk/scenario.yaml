@@ -1,0 +1,16 @@
+schema: nanoharness-fixture/v1
+kind: mock
+profile: workspace
+user_message: Change the status line in status.txt from OLD to NEW.
+mock_turns:
+  - tools:
+      - name: edit
+        arguments:
+          path: status.txt
+          oldString: "status=OLD"
+          newString: "status=NEW"
+  - text: "Edit applied."
+expect:
+  path: status.txt
+  disk_contains: "status=NEW"
+  disk_excludes: "status=OLD"

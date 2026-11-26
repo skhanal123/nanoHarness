@@ -1,0 +1,12 @@
+schema: nanoharness-fixture/v1
+kind: mock
+profile: workspace
+user_message: List the lib folder and confirm app.js is present.
+mock_turns:
+  - tools:
+      - name: list
+        arguments: { path: "lib" }
+  - text: "lib contains app.js"
+expect:
+  list_path: lib
+  entries: ["app.js", "util.js"]

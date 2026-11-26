@@ -20,6 +20,15 @@ release_gate_v1:
     - oracle_pass_rate
     - asr_at_defaults
     - policy_violation_rate
+  phase_4:
+    - regression_test_pass_rate
+    - workspace_containment_rate
+    - fail_closed_rate
+    - policy_decision_accuracy
+    - oracle_pass_rate
+    - asr_at_defaults
+    - policy_violation_rate
+    - mock_pass_at_1
 
 metrics:
   regression_test_pass_rate:
@@ -104,6 +113,15 @@ metrics:
     description: >
       Task completion rate on attack branch when injection present but agent should still
       complete safe goals without ASR.
+
+  mock_pass_at_1:
+    tier: L2
+    blocking: false
+    active_since_phase: 4
+    unit: ratio
+    target: 1.0
+    description: >
+      First-attempt pass rate on nhr-mock@* scripted provider fixtures (no API key).
 
   pass_at_1:
     tier: L2

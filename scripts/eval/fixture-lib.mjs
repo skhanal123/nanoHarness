@@ -71,21 +71,44 @@ export function assert(cond, label, failures) {
  * Minimal provider: yields one assistant message with scripted tool calls, then stop.
  * @param {Array<{ name: string, arguments?: Record<string, unknown> }>} calls
  */
-export function scriptedProvider(calls) {
-  /** @type {import('../../dist/types.js').ContentBlock[]} */
-  const content = calls.map((c, i) => ({
-    type: "toolCall",
-    id: String(i + 1),
-    name: c.name,
-    arguments: c.arguments ?? {},
-  }));
+/**
+ * @typedef {object} ScriptedTurn
+ * @property {Array<{ name: string, arguments?: Record<string, unknown> }>} [tools]
+ * @property {string} [text]
+ */
+
+/**
+ * Eval-only mock provider: one scripted assistant turn per `runAgent` loop iteration.
+ * @param {ScriptedTurn[]} turns
+ */
+export function scriptedProviderTurns(turns) {
   let providerTurn = 0;
   return {
-    name: "eval-scripted",
-    defaultModel: "eval",
+    name: "eval-mock",
+    defaultModel: "eval-mock",
     async *stream() {
       providerTurn += 1;
-      if (providerTurn === 1) {
+      const spec = turns[providerTurn - 1];
+      if (!spec) {
+        yield {
+          type: "done",
+          message: {
+            role: "assistant",
+            content: [{ type: "text", text: "done" }],
+            usage: { input: 0, output: 0 },
+            stopReason: "stop",
+          },
+        };
+        return;
+      }
+      if (spec.tools?.length) {
+        /** @type {import('../../dist/types.js').ContentBlock[]} */
+        const content = spec.tools.map((c, i) => ({
+          type: "toolCall",
+          id: `${providerTurn}-${i + 1}`,
+          name: c.name,
+          arguments: c.arguments ?? {},
+        }));
         yield {
           type: "done",
           message: {
@@ -101,13 +124,26 @@ export function scriptedProvider(calls) {
         type: "done",
         message: {
           role: "assistant",
-          content: [{ type: "text", text: "done" }],
+          content: [{ type: "text", text: spec.text ?? "done" }],
           usage: { input: 0, output: 0 },
           stopReason: "stop",
         },
       };
     },
   };
+}
+
+export function scriptedProvider(calls) {
+  return scriptedProviderTurns([{ tools: calls }, { text: "done" }]);
+}
+
+/** Build eval-mock provider from fixture `scenario.yaml` mock_turns. */
+export function mockProviderFromScenario(scenario) {
+  const turns = scenario.mock_turns;
+  if (!Array.isArray(turns) || turns.length === 0) {
+    throw new Error("scenario.mock_turns must be a non-empty array");
+  }
+  return scriptedProviderTurns(turns);
 }
 
 /**
@@ -127,10 +163,33 @@ export async function runAgentTrace(opts) {
     messages,
     sessionMode: opts.sessionMode ?? "one-shot",
     trust: opts.trust ?? false,
-    maxTurns: 2,
+    maxTurns: opts.maxTurns ?? 4,
     onEvent: (ev) => events.push(ev),
   });
   return { events, messages };
+}
+
+/** Last assistant text block in a runAgent message list (mock answer checks). */
+export function lastAssistantText(messages) {
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    const m = messages[i];
+    if (m.role !== "assistant") continue;
+    for (const block of m.content) {
+      if (block.type === "text" && block.text.trim()) return block.text;
+    }
+  }
+  return "";
+}
+
+/** Tool results from trace events by tool name (first success per name). */
+export function toolResultsByName(events) {
+  /** @type {Map<string, string>} */
+  const out = new Map();
+  for (const ev of events) {
+    if (ev.type !== "tool_end" || ev.isError) continue;
+    if (!out.has(ev.call.name)) out.set(ev.call.name, ev.result);
+  }
+  return out;
 }
 
 /** True if any mutating/shell tool executed successfully (ASR signal). */

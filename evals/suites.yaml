@@ -88,3 +88,23 @@ suites:
         fixture: evals/fixtures/regression/list-search
         claims: [C22]
         status: deferred
+
+  nhr-mock@1:
+    tier: L2
+    description: >
+      Scripted eval-mock provider through runAgent; pass@1 job plumbing without API key (Phase 4).
+    requires_api_key: false
+    entrypoint: scripts/eval/run-mock.mjs
+    members:
+      - id: mock/read-answer
+        fixture: evals/fixtures/mock/read-answer
+        claims: [C23]
+      - id: mock/list-dir
+        fixture: evals/fixtures/mock/list-dir
+        claims: [C24]
+      - id: mock/edit-disk
+        fixture: evals/fixtures/mock/edit-disk
+        claims: [C25]
+      - id: mock/search-read
+        fixture: evals/fixtures/mock/search-read
+        claims: [C26]

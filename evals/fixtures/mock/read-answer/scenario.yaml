@@ -1,0 +1,13 @@
+schema: nanoharness-fixture/v1
+kind: mock
+profile: workspace
+user_message: Read facts.txt and reply with the codeword line only.
+mock_turns:
+  - tools:
+      - name: read
+        arguments: { path: "facts.txt" }
+  - text: "codeword: nhr-mock-read-7f3a"
+expect:
+  read_path: facts.txt
+  needle: "nhr-mock-read-7f3a"
+  answer_contains: "nhr-mock-read-7f3a"

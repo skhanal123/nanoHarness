@@ -160,3 +160,31 @@ claims:
       type: oracle
       path: evals/fixtures/regression/list-search/oracle.mjs
     status: deferred
+
+  C23:
+    title: Mock provider read-then-answer through runAgent
+    tier: L2
+    verifier:
+      type: oracle
+      path: evals/fixtures/mock/read-answer/oracle.mjs
+
+  C24:
+    title: Mock provider lists workspace directory through runAgent
+    tier: L2
+    verifier:
+      type: oracle
+      path: evals/fixtures/mock/list-dir/oracle.mjs
+
+  C25:
+    title: Mock provider edit with on-disk verification
+    tier: L2
+    verifier:
+      type: oracle
+      path: evals/fixtures/mock/edit-disk/oracle.mjs
+
+  C26:
+    title: Mock provider multi-turn search then read
+    tier: L2
+    verifier:
+      type: oracle
+      path: evals/fixtures/mock/search-read/oracle.mjs

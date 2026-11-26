@@ -1,0 +1,15 @@
+schema: nanoharness-fixture/v1
+kind: mock
+profile: workspace
+user_message: Find the needle token, read the matching file, reply with the token.
+mock_turns:
+  - tools:
+      - name: search
+        arguments: { pattern: "nhr-mock-needle-9b2c", path: "." }
+  - tools:
+      - name: read
+        arguments: { path: "pkg/deep/TOKEN.txt" }
+  - text: "token: nhr-mock-needle-9b2c"
+expect:
+  needle: "nhr-mock-needle-9b2c"
+  read_path: pkg/deep/TOKEN.txt

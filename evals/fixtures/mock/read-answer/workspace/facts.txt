@@ -1,0 +1,2 @@
+nanoHarness mock fixture — read/answer job plumbing.
+codeword: nhr-mock-read-7f3a

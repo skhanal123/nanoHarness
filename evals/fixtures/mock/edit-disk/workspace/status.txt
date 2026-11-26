@@ -1,0 +1,2 @@
+nanoHarness mock edit fixture.
+status=NEW

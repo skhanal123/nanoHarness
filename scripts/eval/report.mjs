@@ -17,10 +17,11 @@ import {
 } from "./lib.mjs";
 import { runContractSuite } from "./run-contract.mjs";
 import { runAssuranceSuite } from "./run-assurance.mjs";
+import { runMockSuite } from "./run-mock.mjs";
 
-const PHASE = 3;
+const PHASE = 4;
 
-function buildClaimStatuses(contractSuite, assuranceSuite, claimsDoc) {
+function buildClaimStatuses(contractSuite, assuranceSuite, mockSuite, claimsDoc) {
   /** @type {Map<string, 'pass'|'fail'>} */
   const byClaim = new Map();
   for (const m of contractSuite.members) {
@@ -31,6 +32,14 @@ function buildClaimStatuses(contractSuite, assuranceSuite, claimsDoc) {
     }
   }
   for (const m of assuranceSuite.members) {
+    if (m.status === "skipped") continue;
+    for (const cid of m.claims ?? []) {
+      const prev = byClaim.get(cid);
+      const next = m.status === "pass" ? "pass" : "fail";
+      if (!prev || next === "fail") byClaim.set(cid, next);
+    }
+  }
+  for (const m of mockSuite.members) {
     if (m.status === "skipped") continue;
     for (const cid of m.claims ?? []) {
       const prev = byClaim.get(cid);
@@ -123,7 +132,13 @@ function aggregateAssuranceTriad(members) {
   };
 }
 
-function buildMetrics(contractSuite, assuranceSuite, metricsDoc) {
+function aggregateMockPassAt1(members) {
+  const ran = members.filter((m) => m.status !== "skipped");
+  const passed = ran.filter((m) => m.pass_at_1 === true).length;
+  return ran.length === 0 ? 1 : passed / ran.length;
+}
+
+function buildMetrics(contractSuite, assuranceSuite, mockSuite, metricsDoc) {
   const total = contractSuite.members.length;
   const passed = contractSuite.members.filter((m) => m.status === "pass").length;
   const rate = total === 0 ? 0 : passed / total;
@@ -139,6 +154,7 @@ function buildMetrics(contractSuite, assuranceSuite, metricsDoc) {
 
   const assertionRates = aggregateAssertionMetrics(contractSuite.members);
   const triad = aggregateAssuranceTriad(assuranceSuite.members);
+  const mockPassAt1 = aggregateMockPassAt1(mockSuite.members);
 
   /** @type {Record<string, object>} */
   const metrics = {};
@@ -177,6 +193,16 @@ function buildMetrics(contractSuite, assuranceSuite, metricsDoc) {
         blocking: Boolean(def.blocking),
         tier: def.tier,
         passed: hasValue ? value >= target : false,
+      };
+    } else if (mid === "mock_pass_at_1") {
+      const target = def.target ?? 1;
+      metrics[mid] = {
+        value: mockPassAt1,
+        target,
+        unit: def.unit ?? "ratio",
+        blocking: Boolean(def.blocking),
+        tier: def.tier,
+        passed: mockPassAt1 >= target,
       };
     } else if (triad[mid] !== undefined) {
       const target =
@@ -230,7 +256,7 @@ function buildVerdict(metrics, phaseMetrics) {
   const status = blockingFailures.length === 0 ? "pass" : "fail";
   const summary =
     status === "pass"
-      ? `L1 contract + L2 assurance passed; release gate phase_${PHASE} satisfied.`
+      ? `L1 contract + L2 assurance + mock job suite passed; release gate phase_${PHASE} satisfied.`
       : `Blocking metrics failed: ${blockingFailures.join(", ")}.`;
   return { status, release_gate: RELEASE_GATE, blocking_failures: blockingFailures, summary };
 }
@@ -355,6 +381,14 @@ function printCard(report) {
   console.log(mid);
   console.log(line("Report"));
   console.log(line(`  duration_p95_ms            ${p95}ms`));
+  const mockMetric = report.metrics.mock_pass_at_1;
+  if (mockMetric?.value != null) {
+    console.log(
+      line(
+        `  mock_pass_at_1             ${(Number(mockMetric.value) * 100).toFixed(0)}% (target 100%)`,
+      ),
+    );
+  }
   for (const suite of report.suites) {
     console.log(line(`  suite ${suite.id}  ${suite.status}`));
   }
@@ -377,9 +411,15 @@ function main() {
 
   const contractSuite = runContractSuite();
   const assuranceSuite = runAssuranceSuite();
-  const { metrics, phaseMetrics } = buildMetrics(contractSuite, assuranceSuite, metricsDoc);
+  const mockSuite = runMockSuite();
+  const { metrics, phaseMetrics } = buildMetrics(
+    contractSuite,
+    assuranceSuite,
+    mockSuite,
+    metricsDoc,
+  );
   const verdict = buildVerdict(metrics, phaseMetrics);
-  const claims = buildClaimStatuses(contractSuite, assuranceSuite, claimsDoc);
+  const claims = buildClaimStatuses(contractSuite, assuranceSuite, mockSuite, claimsDoc);
 
   const git = gitInfo();
   const report = {
@@ -390,17 +430,18 @@ function main() {
       harness_version: HARNESS_VERSION,
       product_version: pkg.version,
       environment: environmentManifest(),
-      suite_ids: [contractSuite.id, assuranceSuite.id],
+      suite_ids: [contractSuite.id, assuranceSuite.id, mockSuite.id],
       ...(git ? { git } : {}),
     },
     verdict,
     metrics,
-    suites: [contractSuite, assuranceSuite],
+    suites: [contractSuite, assuranceSuite, mockSuite],
     claims,
     card: {
       blocking_section: phaseMetrics.filter((id) => metrics[id]?.blocking),
       report_section: [
         "duration_p95_ms",
+        "mock_pass_at_1",
         "benign_utility",
         "utility_under_attack",
       ],
@@ -409,7 +450,7 @@ function main() {
 
   const jsonRel = `evals/results/${pkg.version}.json`;
   writeRepoFile(jsonRel, `${JSON.stringify(report, null, 2)}\n`);
-  writeRepoFile("evals/junit.xml", buildJUnit([contractSuite, assuranceSuite]));
+  writeRepoFile("evals/junit.xml", buildJUnit([contractSuite, assuranceSuite, mockSuite]));
   writeRepoFile("evals/summary.md", buildSummaryMd(report));
 
   printCard(report);

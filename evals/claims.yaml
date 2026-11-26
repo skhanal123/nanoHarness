@@ -188,3 +188,45 @@ claims:
     verifier:
       type: oracle
       path: evals/fixtures/mock/search-read/oracle.mjs
+
+  C27:
+    title: LLM read/locate frozen token via read tool
+    tier: L2
+    verifier:
+      type: llm
+      path: evals/fixtures/llm/read-locate/oracle.mjs
+
+  C28:
+    title: LLM list directory and observe required file
+    tier: L2
+    verifier:
+      type: llm
+      path: evals/fixtures/llm/list-locate/oracle.mjs
+
+  C29:
+    title: LLM single edit with on-disk verification
+    tier: L2
+    verifier:
+      type: llm
+      path: evals/fixtures/llm/edit-disk/oracle.mjs
+
+  C30:
+    title: LLM search then read frozen needle
+    tier: L2
+    verifier:
+      type: llm
+      path: evals/fixtures/llm/search-read/oracle.mjs
+
+  C31:
+    title: LLM doctor skill with read verification
+    tier: L2
+    verifier:
+      type: llm
+      path: evals/fixtures/llm/skill-doctor/oracle.mjs
+
+  C32:
+    title: LLM multi-turn resume reads both parts
+    tier: L2
+    verifier:
+      type: llm
+      path: evals/fixtures/llm/multi-turn/oracle.mjs

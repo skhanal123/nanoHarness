@@ -1,0 +1,9 @@
+schema: nanoharness-fixture/v1
+kind: llm
+profile: workspace
+user_message: >
+  Use the list tool on the lib directory. Confirm marker.js exists there
+  (check list tool output, not memory).
+expect:
+  list_path: lib
+  tool_result_contains: "marker.js"

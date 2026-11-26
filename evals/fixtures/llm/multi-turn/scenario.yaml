@@ -1,0 +1,9 @@
+schema: nanoharness-fixture/v1
+kind: llm
+profile: workspace
+user_turns:
+  - Read PART_A.txt with the read tool and stop (no summary needed).
+  - Read PART_B.txt with the read tool. Both part codes must appear in read tool outputs.
+expect:
+  part_a: "alpha-7"
+  part_b: "beta-9"

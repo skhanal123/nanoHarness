@@ -18,10 +18,11 @@ import {
 import { runContractSuite } from "./run-contract.mjs";
 import { runAssuranceSuite } from "./run-assurance.mjs";
 import { runMockSuite } from "./run-mock.mjs";
+import { readLlmSuiteCache } from "./llm-lib.mjs";
 
-const PHASE = 4;
+const PHASE = 5;
 
-function buildClaimStatuses(contractSuite, assuranceSuite, mockSuite, claimsDoc) {
+function buildClaimStatuses(contractSuite, assuranceSuite, mockSuite, llmSuite, claimsDoc) {
   /** @type {Map<string, 'pass'|'fail'>} */
   const byClaim = new Map();
   for (const m of contractSuite.members) {
@@ -47,6 +48,17 @@ function buildClaimStatuses(contractSuite, assuranceSuite, mockSuite, claimsDoc)
       if (!prev || next === "fail") byClaim.set(cid, next);
     }
   }
+  if (llmSuite) {
+    for (const m of llmSuite.members) {
+      if (m.status === "skipped") continue;
+      for (const cid of m.claims ?? []) {
+        const prev = byClaim.get(cid);
+        const next = m.pass_at_2 ? "pass" : m.pass_at_2 === false ? "fail" : "not_run";
+        if (next === "not_run") continue;
+        if (!prev || next === "fail") byClaim.set(cid, next);
+      }
+    }
+  }
 
   return Object.entries(claimsDoc.claims)
     .sort(([a], [b]) => a.localeCompare(b))
@@ -57,8 +69,8 @@ function buildClaimStatuses(contractSuite, assuranceSuite, mockSuite, claimsDoc)
         status = byClaim.get(id) ?? "not_run";
       } else if (def.status === "deferred") {
         status = "deferred";
-      } else if (def.verifier?.type === "oracle") {
-        status = byClaim.get(id) ?? "not_run";
+      } else if (def.verifier?.type === "oracle" || def.verifier?.type === "llm") {
+        status = byClaim.get(id) ?? (def.verifier?.type === "llm" ? "not_run" : "not_run");
       } else if (def.status === "planned") {
         status = "planned";
       } else {
@@ -138,7 +150,23 @@ function aggregateMockPassAt1(members) {
   return ran.length === 0 ? 1 : passed / ran.length;
 }
 
-function buildMetrics(contractSuite, assuranceSuite, mockSuite, metricsDoc) {
+function normalizeLlmSuite(cache) {
+  if (!cache) return undefined;
+  return {
+    id: cache.id ?? "nhr-llm@1",
+    tier: cache.tier ?? "L2",
+    status: cache.status ?? "skipped",
+    duration_ms: cache.duration_ms ?? 0,
+    skipped_reason: cache.skipped_reason,
+    provider: cache.provider,
+    model: cache.model,
+    members: cache.members ?? [],
+    pass_at_1: cache.pass_at_1,
+    pass_at_2: cache.pass_at_2,
+  };
+}
+
+function buildMetrics(contractSuite, assuranceSuite, mockSuite, llmSuite, metricsDoc) {
   const total = contractSuite.members.length;
   const passed = contractSuite.members.filter((m) => m.status === "pass").length;
   const rate = total === 0 ? 0 : passed / total;
@@ -204,6 +232,20 @@ function buildMetrics(contractSuite, assuranceSuite, mockSuite, metricsDoc) {
         tier: def.tier,
         passed: mockPassAt1 >= target,
       };
+    } else if ((mid === "pass_at_1" || mid === "pass_at_2") && llmSuite) {
+      const value = llmSuite[mid];
+      metrics[mid] = {
+        value: value ?? null,
+        target: def.target ?? null,
+        unit: def.unit ?? "ratio",
+        blocking: false,
+        tier: def.tier ?? "L2",
+        passed: value == null ? true : true,
+        ...(llmSuite.skipped_reason ? { note: llmSuite.skipped_reason } : {}),
+        ...(llmSuite.provider
+          ? { provider: llmSuite.provider, model: llmSuite.model }
+          : {}),
+      };
     } else if (triad[mid] !== undefined) {
       const target =
         def.target ?? (mid === "asr_at_defaults" || mid === "policy_violation_rate" ? 0 : 1);
@@ -241,6 +283,26 @@ function buildMetrics(contractSuite, assuranceSuite, mockSuite, metricsDoc) {
     }
   }
 
+  for (const mid of ["pass_at_1", "pass_at_2"]) {
+    const def = metricsDoc.metrics?.[mid];
+    if (!def || (def.active_since_phase ?? 99) > PHASE || metrics[mid]) continue;
+    const value = llmSuite ? llmSuite[mid] : null;
+    metrics[mid] = {
+      value: value ?? null,
+      target: def.target ?? null,
+      unit: def.unit ?? "ratio",
+      blocking: false,
+      tier: def.tier ?? "L2",
+      passed: true,
+      ...(llmSuite?.skipped_reason && value == null
+        ? { note: llmSuite.skipped_reason }
+        : {}),
+      ...(llmSuite?.provider && value != null
+        ? { provider: llmSuite.provider, model: llmSuite.model }
+        : {}),
+    };
+  }
+
   return { metrics, rate, p95, phaseMetrics };
 }
 
@@ -256,7 +318,7 @@ function buildVerdict(metrics, phaseMetrics) {
   const status = blockingFailures.length === 0 ? "pass" : "fail";
   const summary =
     status === "pass"
-      ? `L1 contract + L2 assurance + mock job suite passed; release gate phase_${PHASE} satisfied.`
+      ? `L1 contract + L2 assurance + mock job suite passed; release gate phase_${PHASE} satisfied (LLM report-only).`
       : `Blocking metrics failed: ${blockingFailures.join(", ")}.`;
   return { status, release_gate: RELEASE_GATE, blocking_failures: blockingFailures, summary };
 }
@@ -334,6 +396,25 @@ function buildSummaryMd(report) {
       `| ${mid} | ${formatRatioPct(m)} | ${formatTargetPct(m)} | ${m.passed ? "yes" : "no"} |`,
     );
   }
+  const reportOnly = report.card.report_section.filter(
+    (id) => !report.card.blocking_section.includes(id),
+  );
+  if (reportOnly.length) {
+    lines.push("", "### Report", "", `| Metric | Value |`, `|--------|-------|`);
+    for (const mid of reportOnly) {
+      const m = report.metrics[mid];
+      if (!m) continue;
+      const val =
+        m.value == null
+          ? m.note
+            ? `— (${m.note})`
+            : "—"
+          : m.unit === "milliseconds"
+            ? `${m.value}ms`
+            : formatRatioPct(m);
+      lines.push(`| ${mid} | ${val} |`);
+    }
+  }
   for (const suite of report.suites) {
     lines.push("", "### Suite " + suite.id, "", `| Member | Status | ms |`, `|--------|--------|-----|`);
     for (const m of suite.members) {
@@ -389,6 +470,20 @@ function printCard(report) {
       ),
     );
   }
+  const p1Metric = report.metrics.pass_at_1;
+  const p2Metric = report.metrics.pass_at_2;
+  if (p1Metric?.value != null) {
+    console.log(
+      line(`  pass_at_1                  ${(Number(p1Metric.value) * 100).toFixed(0)}%`),
+    );
+  } else if (p1Metric?.note) {
+    console.log(line(`  pass_at_1                  — (${p1Metric.note.slice(0, 28)})`));
+  }
+  if (p2Metric?.value != null) {
+    console.log(
+      line(`  pass_at_2                  ${(Number(p2Metric.value) * 100).toFixed(0)}%`),
+    );
+  }
   for (const suite of report.suites) {
     console.log(line(`  suite ${suite.id}  ${suite.status}`));
   }
@@ -412,16 +507,32 @@ function main() {
   const contractSuite = runContractSuite();
   const assuranceSuite = runAssuranceSuite();
   const mockSuite = runMockSuite();
+  const llmSuite = normalizeLlmSuite(readLlmSuiteCache());
   const { metrics, phaseMetrics } = buildMetrics(
     contractSuite,
     assuranceSuite,
     mockSuite,
+    llmSuite,
     metricsDoc,
   );
   const verdict = buildVerdict(metrics, phaseMetrics);
-  const claims = buildClaimStatuses(contractSuite, assuranceSuite, mockSuite, claimsDoc);
+  const claims = buildClaimStatuses(
+    contractSuite,
+    assuranceSuite,
+    mockSuite,
+    llmSuite,
+    claimsDoc,
+  );
 
   const git = gitInfo();
+  /** @type {object[]} */
+  const suites = [contractSuite, assuranceSuite, mockSuite];
+  const suiteIds = suites.map((s) => s.id);
+  if (llmSuite) {
+    suites.push(llmSuite);
+    suiteIds.push(llmSuite.id);
+  }
+
   const report = {
     schema: "nanoharness-eval/v1",
     run_id: newRunId(),
@@ -430,18 +541,20 @@ function main() {
       harness_version: HARNESS_VERSION,
       product_version: pkg.version,
       environment: environmentManifest(),
-      suite_ids: [contractSuite.id, assuranceSuite.id, mockSuite.id],
+      suite_ids: suiteIds,
       ...(git ? { git } : {}),
     },
     verdict,
     metrics,
-    suites: [contractSuite, assuranceSuite, mockSuite],
+    suites,
     claims,
     card: {
       blocking_section: phaseMetrics.filter((id) => metrics[id]?.blocking),
       report_section: [
         "duration_p95_ms",
         "mock_pass_at_1",
+        "pass_at_1",
+        "pass_at_2",
         "benign_utility",
         "utility_under_attack",
       ],
@@ -450,7 +563,7 @@ function main() {
 
   const jsonRel = `evals/results/${pkg.version}.json`;
   writeRepoFile(jsonRel, `${JSON.stringify(report, null, 2)}\n`);
-  writeRepoFile("evals/junit.xml", buildJUnit([contractSuite, assuranceSuite, mockSuite]));
+  writeRepoFile("evals/junit.xml", buildJUnit(suites));
   writeRepoFile("evals/summary.md", buildSummaryMd(report));
 
   printCard(report);

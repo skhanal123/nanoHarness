@@ -10,7 +10,8 @@
     "test:skills": "npm run build && node scripts/smoke-skills.mjs",
     "test:sandbox": "npm run build && node scripts/smoke-sandbox.mjs",
     "test:sandbox:integration": "npm run build && node scripts/integration-sandbox-linux.mjs && node scripts/integration-sandbox-wsl.mjs",
-    "eval": "npm run build && node scripts/eval/report.mjs"
+    "eval": "npm run build && node scripts/eval/report.mjs",
+    "eval:llm": "npm run build && node scripts/eval/run-llm.mjs && node scripts/eval/report.mjs"
   },
   "keywords": [],
   "author": "",

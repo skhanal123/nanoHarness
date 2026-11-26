@@ -1,0 +1,10 @@
+schema: nanoharness-fixture/v1
+kind: llm
+profile: workspace
+user_message: >
+  Edit ship.txt: replace the line that starts with status= so it reads
+  status=LLM_OK (use the edit tool; keep other lines unchanged).
+expect:
+  path: ship.txt
+  disk_contains: "status=LLM_OK"
+  disk_excludes: "status=PENDING"

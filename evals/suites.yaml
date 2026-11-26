@@ -108,3 +108,30 @@ suites:
       - id: mock/search-read
         fixture: evals/fixtures/mock/search-read
         claims: [C26]
+
+  nhr-llm@1:
+    tier: L2
+    description: >
+      Frozen optional LLM tasks (evals/scenarios/llm.yaml); pass@1 / pass@2 report-only (Phase 5).
+    requires_api_key: true
+    entrypoint: scripts/eval/run-llm.mjs
+    npm_alias: eval:llm
+    members:
+      - id: llm/read-locate
+        fixture: evals/fixtures/llm/read-locate
+        claims: [C27]
+      - id: llm/list-locate
+        fixture: evals/fixtures/llm/list-locate
+        claims: [C28]
+      - id: llm/edit-disk
+        fixture: evals/fixtures/llm/edit-disk
+        claims: [C29]
+      - id: llm/search-read
+        fixture: evals/fixtures/llm/search-read
+        claims: [C30]
+      - id: llm/skill-doctor
+        fixture: evals/fixtures/llm/skill-doctor
+        claims: [C31]
+      - id: llm/multi-turn
+        fixture: evals/fixtures/llm/multi-turn
+        claims: [C32]

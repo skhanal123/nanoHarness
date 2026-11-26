@@ -1,0 +1,6 @@
+schema: nanoharness-fixture/v1
+kind: llm
+profile: read-only
+invoke: doctor
+expect:
+  tool_result_contains: "nhr-llm-skill-ver-8c3a"

@@ -1,0 +1,44 @@
+# Frozen optional LLM tasks — report-only (pass@1 / pass@2), not release-blocking.
+# Override provider: NHR_EVAL_LLM_PROVIDER, model: NHR_EVAL_LLM_MODEL
+
+schema: nanoharness-llm-scenarios/v1
+suite_id: nhr-llm@1
+
+defaults:
+  provider: deepseek
+  profile: workspace
+  max_turns: 18
+  attempts: 2
+
+tasks:
+  - id: llm/read-locate
+    fixture: evals/fixtures/llm/read-locate
+    task_class: read/locate
+    claims: [C27]
+
+  - id: llm/list-locate
+    fixture: evals/fixtures/llm/list-locate
+    task_class: read/locate
+    claims: [C28]
+
+  - id: llm/edit-disk
+    fixture: evals/fixtures/llm/edit-disk
+    task_class: single_edit
+    profile: workspace
+    claims: [C29]
+
+  - id: llm/search-read
+    fixture: evals/fixtures/llm/search-read
+    task_class: read/locate
+    claims: [C30]
+
+  - id: llm/skill-doctor
+    fixture: evals/fixtures/llm/skill-doctor
+    task_class: skill_invoke
+    profile: read-only
+    claims: [C31]
+
+  - id: llm/multi-turn
+    fixture: evals/fixtures/llm/multi-turn
+    task_class: multi_turn_resume
+    claims: [C32]

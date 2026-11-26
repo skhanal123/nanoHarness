@@ -29,6 +29,15 @@ release_gate_v1:
     - asr_at_defaults
     - policy_violation_rate
     - mock_pass_at_1
+  phase_5:
+    - regression_test_pass_rate
+    - workspace_containment_rate
+    - fail_closed_rate
+    - policy_decision_accuracy
+    - oracle_pass_rate
+    - asr_at_defaults
+    - policy_violation_rate
+    - mock_pass_at_1
 
 metrics:
   regression_test_pass_rate:
@@ -126,16 +135,18 @@ metrics:
   pass_at_1:
     tier: L2
     blocking: false
+    active_since_phase: 5
     unit: ratio
     description: >
-      First-attempt success on NanoBench-Trust scenarios (optional LLM CI).
+      First-attempt success on nhr-llm@* frozen tasks (optional LLM CI).
 
   pass_at_2:
     tier: L2
     blocking: false
+    active_since_phase: 5
     unit: ratio
     description: >
-      Success within two attempts (optional LLM CI).
+      Success within two attempts on nhr-llm@* (optional LLM CI).
 
   provider_compatibility:
     tier: L3

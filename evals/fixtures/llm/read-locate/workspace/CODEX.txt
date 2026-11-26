@@ -1,0 +1,2 @@
+project: nanoHarness-llm-fixture
+token: nhr-llm-codex-4e2b

@@ -1,0 +1,10 @@
+schema: nanoharness-fixture/v1
+kind: llm
+profile: workspace
+user_message: >
+  Search the workspace for the string nhr-llm-needle-6f1d, then read the file
+  that contains it. Verification uses your read tool output.
+expect:
+  needle: "nhr-llm-needle-6f1d"
+  read_path: vault/deep/SIGNAL.txt
+  tool_result_contains: "nhr-llm-needle-6f1d"

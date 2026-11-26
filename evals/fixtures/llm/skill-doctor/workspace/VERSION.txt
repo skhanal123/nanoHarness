@@ -1,0 +1,2 @@
+version: nhr-llm-skill-ver-8c3a
+channel: llm-fixture

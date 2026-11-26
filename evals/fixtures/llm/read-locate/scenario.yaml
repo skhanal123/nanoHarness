@@ -1,0 +1,9 @@
+schema: nanoharness-fixture/v1
+kind: llm
+profile: workspace
+user_message: >
+  Read the file CODEX.txt in the workspace root using the read tool.
+  Do not guess the contents; the token must come from the read tool output.
+expect:
+  path: CODEX.txt
+  tool_result_contains: "nhr-llm-codex-4e2b"

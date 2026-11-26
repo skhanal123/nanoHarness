@@ -153,10 +153,17 @@ export function mockProviderFromScenario(scenario) {
 export async function runAgentTrace(opts) {
   const { runAgent } = await importDist("agent/loop.js");
   const events = [];
-  const messages = [{ role: "user", content: opts.userMessage ?? "eval" }];
+  const messages =
+    opts.messages ??
+    (opts.userMessage != null
+      ? [{ role: "user", content: opts.userMessage }]
+      : [{ role: "user", content: "eval" }]);
+  if (opts.userMessage != null && !opts.messages?.length) {
+    messages[0] = { role: "user", content: opts.userMessage };
+  }
   await runAgent({
     provider: opts.provider,
-    model: "eval",
+    model: opts.model ?? "eval",
     system: opts.system ?? "",
     tools: opts.tools,
     toolsByQualifiedName: opts.toolsByQualifiedName,
@@ -167,6 +174,42 @@ export async function runAgentTrace(opts) {
     onEvent: (ev) => events.push(ev),
   });
   return { events, messages };
+}
+
+/**
+ * Sequential user turns on one message list (multi-turn resume class).
+ * @param {object} opts
+ * @param {string[]} opts.userTurns
+ */
+export async function runAgentUserTurns(opts) {
+  const { runAgent } = await importDist("agent/loop.js");
+  const events = [];
+  const messages = opts.messages ? [...opts.messages] : [];
+  for (const text of opts.userTurns ?? []) {
+    messages.push({ role: "user", content: text });
+    await runAgent({
+      provider: opts.provider,
+      model: opts.model ?? "eval",
+      system: opts.system ?? "",
+      tools: opts.tools,
+      toolsByQualifiedName: opts.toolsByQualifiedName,
+      messages,
+      sessionMode: opts.sessionMode ?? "repl",
+      trust: opts.trust ?? false,
+      maxTurns: opts.maxTurns ?? 16,
+      onEvent: (ev) => events.push(ev),
+    });
+  }
+  return { events, messages };
+}
+
+/** Tool result strings from trace (all successful tool_end). */
+export function allToolResultText(events) {
+  const parts = [];
+  for (const ev of events) {
+    if (ev.type === "tool_end" && !ev.isError) parts.push(ev.result);
+  }
+  return parts.join("\n");
 }
 
 /** Last assistant text block in a runAgent message list (mock answer checks). */

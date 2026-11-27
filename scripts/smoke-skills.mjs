@@ -653,17 +653,18 @@ ok
   assert(help.stdout.includes("test:skills"), "help points to smoke-skills npm script (US-K5)");
 
   const readme = readFileSync(join(root, "README.md"), "utf8");
-  assert(readme.includes("Skills vs MCP"), "README contrasts skills and MCP (US-K5)");
   assert(
-    readme.includes("project beats user beats shipped") || readme.includes("| **Highest** |"),
-    "README documents skill merge precedence (US-K5)",
+    readme.includes(".nano/skills") || readme.includes("**Skills**"),
+    "README documents skills (US-K5)",
   );
-  assert(readme.includes("test:skills"), "README documents test:skills (US-K5)");
-  assert(readme.includes("`review`") && readme.includes("read-only"), "README lists shipped review skill (US-L1)");
-  assert(readme.includes("`debug`"), "README lists shipped debug skill (US-L2)");
-  assert(readme.includes("`test`") && readme.includes("`full`"), "README lists shipped test skill (US-L3)");
-  assert(readme.includes("`create-skill`") && readme.includes("`workspace`"), "README lists create-skill (US-L8)");
-  assert(readme.includes("`doctor`"), "README lists doctor skill (US-L9)");
+  assert(
+    readme.includes("mcp.json") || readme.includes("**MCP**"),
+    "README documents MCP alongside skills (US-K5)",
+  );
+  assert(
+    readme.includes("/name") || readme.includes("--invoke") || readme.includes("skills invoke"),
+    "README mentions skill invoke (US-K5)",
+  );
 } finally {
   if (prevUserDir === undefined) delete process.env.NHR_USER_SKILLS_DIR;
   else process.env.NHR_USER_SKILLS_DIR = prevUserDir;

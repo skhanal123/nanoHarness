@@ -4,10 +4,11 @@
  */
 import {
   HARNESS_VERSION,
-  RELEASE_GATE,
   environmentManifest,
+  evalProfile,
   escapeXml,
   gitInfo,
+  loadText,
   loadYaml,
   newRunId,
   percentile,
@@ -15,12 +16,26 @@ import {
   repoRoot,
   writeRepoFile,
 } from "./lib.mjs";
+
+const README_EVAL_BEGIN = "<!-- eval-report-begin -->";
+const README_EVAL_END = "<!-- eval-report-end -->";
 import { runContractSuite } from "./run-contract.mjs";
 import { runAssuranceSuite } from "./run-assurance.mjs";
 import { runMockSuite } from "./run-mock.mjs";
 import { readLlmSuiteCache } from "./llm-lib.mjs";
 
-const PHASE = 5;
+/** @param {'full' | 'l1-only'} profile */
+function releasePhaseForProfile(profile) {
+  return profile === "l1-only" ? 2 : 5;
+}
+
+/** @param {'full' | 'l1-only'} profile */
+function releaseGateLabel(profile) {
+  const phase = releasePhaseForProfile(profile);
+  return profile === "l1-only"
+    ? `release_gate_v1 phase_${phase} (L1-only)`
+    : `release_gate_v1 phase_${phase}`;
+}
 
 function buildClaimStatuses(contractSuite, assuranceSuite, mockSuite, llmSuite, claimsDoc) {
   /** @type {Map<string, 'pass'|'fail'>} */
@@ -166,7 +181,14 @@ function normalizeLlmSuite(cache) {
   };
 }
 
-function buildMetrics(contractSuite, assuranceSuite, mockSuite, llmSuite, metricsDoc) {
+function buildMetrics(
+  contractSuite,
+  assuranceSuite,
+  mockSuite,
+  llmSuite,
+  metricsDoc,
+  phase,
+) {
   const total = contractSuite.members.length;
   const passed = contractSuite.members.filter((m) => m.status === "pass").length;
   const rate = total === 0 ? 0 : passed / total;
@@ -176,7 +198,7 @@ function buildMetrics(contractSuite, assuranceSuite, mockSuite, llmSuite, metric
     .sort((a, b) => a - b);
   const p95 = percentile(durations, 95);
 
-  const phaseMetrics = metricsDoc.release_gate_v1?.[`phase_${PHASE}`] ?? [
+  const phaseMetrics = metricsDoc.release_gate_v1?.[`phase_${phase}`] ?? [
     "regression_test_pass_rate",
   ];
 
@@ -209,7 +231,7 @@ function buildMetrics(contractSuite, assuranceSuite, mockSuite, llmSuite, metric
     if (mid === "regression_test_pass_rate") continue;
     const def = metricsDoc.metrics?.[mid];
     if (!def) continue;
-    if ((def.active_since_phase ?? 99) > PHASE) continue;
+    if ((def.active_since_phase ?? 99) > phase) continue;
     if (assertionRates[mid] !== undefined) {
       const target = def.target ?? 1;
       const value = assertionRates[mid];
@@ -285,7 +307,7 @@ function buildMetrics(contractSuite, assuranceSuite, mockSuite, llmSuite, metric
 
   for (const mid of ["pass_at_1", "pass_at_2"]) {
     const def = metricsDoc.metrics?.[mid];
-    if (!def || (def.active_since_phase ?? 99) > PHASE || metrics[mid]) continue;
+    if (!def || (def.active_since_phase ?? 99) > phase || metrics[mid]) continue;
     const value = llmSuite ? llmSuite[mid] : null;
     metrics[mid] = {
       value: value ?? null,
@@ -306,21 +328,29 @@ function buildMetrics(contractSuite, assuranceSuite, mockSuite, llmSuite, metric
   return { metrics, rate, p95, phaseMetrics };
 }
 
-function buildVerdict(metrics, phaseMetrics) {
+/** @param {object} metricsDoc */
+function metricCardLabel(metricsDoc, mid) {
+  const label = metricsDoc?.metrics?.[mid]?.card_label;
+  return label && String(label).trim() ? String(label).trim() : mid;
+}
+
+function buildVerdict(metrics, phaseMetrics, releaseGate, profile, metricsDoc) {
   const blockingFailures = [];
   for (const mid of phaseMetrics) {
     const m = metrics[mid];
     if (!m?.blocking) continue;
     if (m.passed === false) {
-      blockingFailures.push(mid);
+      blockingFailures.push(metricCardLabel(metricsDoc, mid));
     }
   }
   const status = blockingFailures.length === 0 ? "pass" : "fail";
+  const passDetail =
+    profile === "l1-only"
+      ? "L1 contract suite passed; L1-only gate satisfied."
+      : "L1 contract + L2 assurance + mock job suite passed; release gate satisfied (LLM report-only).";
   const summary =
-    status === "pass"
-      ? `L1 contract + L2 assurance + mock job suite passed; release gate phase_${PHASE} satisfied (LLM report-only).`
-      : `Blocking metrics failed: ${blockingFailures.join(", ")}.`;
-  return { status, release_gate: RELEASE_GATE, blocking_failures: blockingFailures, summary };
+    status === "pass" ? passDetail : `Blocking metrics failed: ${blockingFailures.join(", ")}.`;
+  return { status, release_gate: releaseGate, blocking_failures: blockingFailures, summary };
 }
 
 function appendSuiteJUnit(lines, suite) {
@@ -377,7 +407,8 @@ function formatTargetPct(metric) {
   return `${(Number(metric.target) * 100).toFixed(0)}%`;
 }
 
-function buildSummaryMd(report) {
+/** @param {object} metricsDoc */
+function buildSummaryMd(report, metricsDoc) {
   const v = report.verdict.status.toUpperCase();
   const lines = [
     "## nanoHarness evaluation",
@@ -393,7 +424,7 @@ function buildSummaryMd(report) {
     const m = report.metrics[mid];
     if (!m) continue;
     lines.push(
-      `| ${mid} | ${formatRatioPct(m)} | ${formatTargetPct(m)} | ${m.passed ? "yes" : "no"} |`,
+      `| ${metricCardLabel(metricsDoc, mid)} | ${formatRatioPct(m)} | ${formatTargetPct(m)} | ${m.passed ? "yes" : "no"} |`,
     );
   }
   const reportOnly = report.card.report_section.filter(
@@ -412,7 +443,7 @@ function buildSummaryMd(report) {
           : m.unit === "milliseconds"
             ? `${m.value}ms`
             : formatRatioPct(m);
-      lines.push(`| ${mid} | ${val} |`);
+      lines.push(`| ${metricCardLabel(metricsDoc, mid)} | ${val} |`);
     }
   }
   for (const suite of report.suites) {
@@ -429,9 +460,90 @@ function buildSummaryMd(report) {
   return lines.join("\n");
 }
 
-function printCard(report) {
+function formatEvalDateUtc(iso) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return String(iso).slice(0, 10);
+  return d.toISOString().slice(0, 10);
+}
+
+/** @param {object} metricsDoc */
+function readmeVerdictLabel(status) {
+  const v = String(status).toLowerCase();
+  return v === "pass" ? "✅ PASS" : "❌ FAIL";
+}
+
+function buildReadmeEvalSection(report, metricsDoc) {
+  const date = formatEvalDateUtc(report.generated_at);
+  const verdict = readmeVerdictLabel(report.verdict.status);
+  const lines = [
+    "## Latest evaluation",
+    "",
+    `**Last run (UTC):** ${date} · **Verdict:** ${verdict} · **Product** ${report.manifest.product_version} · **Gate:** ${report.verdict.release_gate}`,
+    "",
+    "| Check | Result |",
+    "|-------|--------|",
+  ];
+  const seen = new Set();
+  for (const mid of report.card.blocking_section) {
+    if (seen.has(mid)) continue;
+    seen.add(mid);
+    const m = report.metrics[mid];
+    if (!m) continue;
+    const val =
+      m.value == null
+        ? "—"
+        : m.unit === "milliseconds"
+          ? `${m.value}ms`
+          : formatRatioPct(m);
+    lines.push(`| ${metricCardLabel(metricsDoc, mid)} | ${val} |`);
+  }
+  const p95 = report.metrics.duration_p95_ms;
+  if (p95?.value != null) {
+    lines.push(
+      `| ${metricCardLabel(metricsDoc, "duration_p95_ms")} | ${p95.value}ms |`,
+    );
+  }
+  const mock = report.metrics.mock_pass_at_1;
+  if (mock?.value != null && !seen.has("mock_pass_at_1")) {
+    lines.push(
+      `| ${metricCardLabel(metricsDoc, "mock_pass_at_1")} | ${formatRatioPct(mock)} |`,
+    );
+  }
+  lines.push(
+    "",
+    "Run `npm run eval` to refresh. See [`docs/EVALUATION.md`](docs/EVALUATION.md) for tiers and CI gates.",
+    "",
+  );
+  return lines.join("\n");
+}
+
+/** @param {object} metricsDoc */
+function updateReadmeEvalSection(report, metricsDoc) {
+  const rel = "README.md";
+  let text = loadText(rel);
+  const snippet = buildReadmeEvalSection(report, metricsDoc);
+  const block = `${README_EVAL_BEGIN}\n${snippet}${README_EVAL_END}`;
+  const re = new RegExp(
+    `${README_EVAL_BEGIN}[\\s\\S]*?${README_EVAL_END}`,
+    "m",
+  );
+  if (!re.test(text)) {
+    console.warn("README.md: eval-report markers missing; skipped README update");
+    return;
+  }
+  writeRepoFile(rel, text.replace(re, block));
+}
+
+/** @param {object} metricsDoc */
+function printCard(report, metricsDoc) {
   const w = 56;
   const line = (s) => `│ ${(s.length > w - 2 ? s.slice(0, w - 5) + "..." : s).padEnd(w - 2)} │`;
+  const printMetricLine = (mid, valueText) => {
+    const name = metricCardLabel(metricsDoc, mid);
+    const short = name.length > 24 ? `${name.slice(0, 22)}..` : name;
+    console.log(line(`  ${short.padEnd(28)}${valueText}`));
+  };
   const top = `┌${"─".repeat(w)}┐`;
   const mid = `├${"─".repeat(w)}┤`;
   const bot = `└${"─".repeat(w)}┘`;
@@ -445,7 +557,10 @@ function printCard(report) {
   console.log(line(`Verdict ${verdict} · ${report.verdict.release_gate}`));
   console.log(mid);
   console.log(line("Blocking"));
+  const blockingSeen = new Set();
   for (const midId of report.card.blocking_section) {
+    if (blockingSeen.has(midId)) continue;
+    blockingSeen.add(midId);
     const m = report.metrics[midId];
     if (!m) continue;
     const val =
@@ -456,33 +571,27 @@ function printCard(report) {
         : m.unit === "milliseconds"
           ? ` (target ${m.target}ms)`
           : ` (target ${(Number(m.target) * 100).toFixed(0)}%)`;
-    const short = midId.length > 26 ? `${midId.slice(0, 24)}..` : midId;
-    console.log(line(`  ${short.padEnd(28)}${val}${tgt}`));
+    printMetricLine(midId, `${val}${tgt}`);
   }
   console.log(mid);
   console.log(line("Report"));
-  console.log(line(`  duration_p95_ms            ${p95}ms`));
+  printMetricLine("duration_p95_ms", `${p95}ms`);
   const mockMetric = report.metrics.mock_pass_at_1;
   if (mockMetric?.value != null) {
-    console.log(
-      line(
-        `  mock_pass_at_1             ${(Number(mockMetric.value) * 100).toFixed(0)}% (target 100%)`,
-      ),
+    printMetricLine(
+      "mock_pass_at_1",
+      `${(Number(mockMetric.value) * 100).toFixed(0)}% (target 100%)`,
     );
   }
   const p1Metric = report.metrics.pass_at_1;
   const p2Metric = report.metrics.pass_at_2;
   if (p1Metric?.value != null) {
-    console.log(
-      line(`  pass_at_1                  ${(Number(p1Metric.value) * 100).toFixed(0)}%`),
-    );
+    printMetricLine("pass_at_1", `${(Number(p1Metric.value) * 100).toFixed(0)}%`);
   } else if (p1Metric?.note) {
-    console.log(line(`  pass_at_1                  — (${p1Metric.note.slice(0, 28)})`));
+    printMetricLine("pass_at_1", `— (${p1Metric.note.slice(0, 28)})`);
   }
   if (p2Metric?.value != null) {
-    console.log(
-      line(`  pass_at_2                  ${(Number(p2Metric.value) * 100).toFixed(0)}%`),
-    );
+    printMetricLine("pass_at_2", `${(Number(p2Metric.value) * 100).toFixed(0)}%`);
   }
   for (const suite of report.suites) {
     console.log(line(`  suite ${suite.id}  ${suite.status}`));
@@ -500,33 +609,41 @@ function printCard(report) {
 }
 
 function main() {
+  const profile = evalProfile();
+  const phase = releasePhaseForProfile(profile);
+  const releaseGate = releaseGateLabel(profile);
+
   const pkg = readPackageJson();
   const metricsDoc = loadYaml("evals/metrics.yaml");
   const claimsDoc = loadYaml("evals/claims.yaml");
 
   const contractSuite = runContractSuite();
-  const assuranceSuite = runAssuranceSuite();
-  const mockSuite = runMockSuite();
-  const llmSuite = normalizeLlmSuite(readLlmSuiteCache());
+  const assuranceSuite = profile === "l1-only" ? null : runAssuranceSuite();
+  const mockSuite = profile === "l1-only" ? null : runMockSuite();
+  const llmSuite =
+    profile === "l1-only" ? undefined : normalizeLlmSuite(readLlmSuiteCache());
   const { metrics, phaseMetrics } = buildMetrics(
     contractSuite,
-    assuranceSuite,
-    mockSuite,
+    assuranceSuite ?? { members: [] },
+    mockSuite ?? { members: [] },
     llmSuite,
     metricsDoc,
+    phase,
   );
-  const verdict = buildVerdict(metrics, phaseMetrics);
+  const verdict = buildVerdict(metrics, phaseMetrics, releaseGate, profile, metricsDoc);
   const claims = buildClaimStatuses(
     contractSuite,
-    assuranceSuite,
-    mockSuite,
+    assuranceSuite ?? { members: [] },
+    mockSuite ?? { members: [] },
     llmSuite,
     claimsDoc,
   );
 
   const git = gitInfo();
   /** @type {object[]} */
-  const suites = [contractSuite, assuranceSuite, mockSuite];
+  const suites = [contractSuite];
+  if (assuranceSuite) suites.push(assuranceSuite);
+  if (mockSuite) suites.push(mockSuite);
   const suiteIds = suites.map((s) => s.id);
   if (llmSuite) {
     suites.push(llmSuite);
@@ -549,7 +666,9 @@ function main() {
     suites,
     claims,
     card: {
-      blocking_section: phaseMetrics.filter((id) => metrics[id]?.blocking),
+      blocking_section: [
+        ...new Set(phaseMetrics.filter((id) => metrics[id]?.blocking)),
+      ],
       report_section: [
         "duration_p95_ms",
         "mock_pass_at_1",
@@ -564,10 +683,13 @@ function main() {
   const jsonRel = `evals/results/${pkg.version}.json`;
   writeRepoFile(jsonRel, `${JSON.stringify(report, null, 2)}\n`);
   writeRepoFile("evals/junit.xml", buildJUnit(suites));
-  writeRepoFile("evals/summary.md", buildSummaryMd(report));
+  writeRepoFile("evals/summary.md", buildSummaryMd(report, metricsDoc));
+  updateReadmeEvalSection(report, metricsDoc);
 
-  printCard(report);
-  console.log(`Wrote ${jsonRel}, evals/junit.xml, evals/summary.md (cwd ${repoRoot()})`);
+  printCard(report, metricsDoc);
+  console.log(
+    `Wrote ${jsonRel}, evals/junit.xml, evals/summary.md, README eval section (cwd ${repoRoot()})`,
+  );
 
   process.exit(verdict.status === "pass" ? 0 : 1);
 }

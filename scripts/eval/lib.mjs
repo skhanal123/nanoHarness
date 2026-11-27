@@ -107,12 +107,21 @@ export function gitInfo() {
   return { commit, dirty };
 }
 
+/** @returns {'full' | 'l1-only'} */
+export function evalProfile() {
+  if (process.argv.includes("--l1-only")) return "l1-only";
+  const tier = (process.env.NHR_EVAL_MAX_TIER ?? "").trim().toUpperCase();
+  return tier === "L1" ? "l1-only" : "full";
+}
+
 export function environmentManifest() {
+  const profile = evalProfile();
   return {
     node: process.version,
     platform: process.platform,
     arch: process.arch,
     ci: Boolean(process.env.CI),
+    eval_profile: profile,
   };
 }
 

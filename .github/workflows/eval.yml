@@ -1,0 +1,125 @@
+name: Eval
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+  checks: write
+
+concurrency:
+  group: eval-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  eval-linux:
+    name: eval (ubuntu, full)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: npm run eval
+        run: npm run eval
+        env:
+          CI: "true"
+
+      - name: Publish JUnit to job
+        if: always()
+        uses: dorny/test-reporter@v1
+        with:
+          name: Eval (Linux)
+          path: evals/junit.xml
+          reporter: java-junit
+          fail-on-error: true
+
+      - name: Job summary
+        if: always()
+        run: cat evals/summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload eval artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-report-linux
+          if-no-files-found: error
+          path: |
+            evals/results/*.json
+            evals/junit.xml
+            evals/summary.md
+
+  eval-windows-l1:
+    name: eval (windows, L1 only)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: npm run eval:l1
+        run: npm run eval:l1
+        env:
+          CI: "true"
+
+      - name: Publish JUnit to job
+        if: always()
+        uses: dorny/test-reporter@v1
+        with:
+          name: Eval (Windows L1)
+          path: evals/junit.xml
+          reporter: java-junit
+          fail-on-error: true
+
+      - name: Job summary
+        if: always()
+        shell: bash
+        run: cat evals/summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload eval artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-report-windows-l1
+          if-no-files-found: error
+          path: |
+            evals/results/*.json
+            evals/junit.xml
+            evals/summary.md
+
+  release-eval-report:
+    name: attach eval report to release
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs:
+      - eval-linux
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download eval report
+        uses: actions/download-artifact@v4
+        with:
+          name: eval-report-linux
+
+      - name: Upload eval JSON to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: evals/results/*.json

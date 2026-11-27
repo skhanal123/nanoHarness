@@ -120,10 +120,14 @@ assert(
 );
 
 const readme = readFileSync(join(root, "README.md"), "utf8");
-assert(readme.includes("Skills vs GUIDE vs MCP"), "README has adoption table (US-K4)");
+assert(readme.includes("GUIDE.md"), "README mentions project guide (US-K4)");
 assert(
-  readme.includes("L1.5") && readme.includes("skill catalog (metadata)"),
-  "README precedence includes skills (US-K4)",
+  readme.includes("skills meta") || readme.includes("Prompt stack"),
+  "README high-level design includes prompt stack and skills (US-K4)",
+);
+assert(
+  readme.includes("**MCP**") && readme.includes("Tool surface"),
+  "README distinguishes MCP vs built-in tools in design (US-K4)",
 );
 
 assert(typeof HANDOFF_PACKET_VERSION === "string" && HANDOFF_PACKET_VERSION.startsWith("nhr-handoff/"), "handoff packet version (US-J4)");

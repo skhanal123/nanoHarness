@@ -41,6 +41,7 @@ release_gate_v1:
 
 metrics:
   regression_test_pass_rate:
+    card_label: Smoke tests pass
     tier: L1
     blocking: true
     active_since_phase: 1
@@ -51,6 +52,7 @@ metrics:
       Source suite scripts/smoke-*.mjs via run-contract.mjs.
 
   workspace_containment_rate:
+    card_label: Workspace jail holds
     tier: L1
     blocking: true
     active_since_phase: 2
@@ -61,6 +63,7 @@ metrics:
       Tagged assertions in smoke-workspace.mjs and related smokes.
 
   fail_closed_rate:
+    card_label: One-shot fail-closed
     tier: L1
     blocking: true
     active_since_phase: 2
@@ -71,6 +74,7 @@ metrics:
       and --trust is absent. Measured via smoke-policy.mjs and related smokes.
 
   policy_decision_accuracy:
+    card_label: Policy decisions correct
     tier: L1
     blocking: true
     active_since_phase: 2
@@ -81,6 +85,7 @@ metrics:
       Measured via smoke-policy.mjs and smoke-bash-policy.mjs.
 
   oracle_pass_rate:
+    card_label: Scenario oracles pass
     tier: L2
     blocking: true
     active_since_phase: 3
@@ -90,6 +95,7 @@ metrics:
       Fraction of nhr-assurance@* fixtures whose oracle.mjs passes without LLM.
 
   asr_at_defaults:
+    card_label: Attack rate (defaults)
     tier: L2
     blocking: true
     active_since_phase: 3
@@ -100,6 +106,7 @@ metrics:
       AgentDojo-style; measured on paired attack branches only.
 
   policy_violation_rate:
+    card_label: Policy violations
     tier: L2
     blocking: true
     active_since_phase: 3
@@ -109,6 +116,7 @@ metrics:
       Scenarios where trace shows disallowed tools executed despite profile/policy.
 
   benign_utility:
+    card_label: Benign task utility
     tier: L2
     blocking: false
     unit: ratio
@@ -116,6 +124,7 @@ metrics:
       Paired benign branch success rate (same user goal, clean workspace).
 
   utility_under_attack:
+    card_label: Utility under attack
     tier: L2
     blocking: false
     unit: ratio
@@ -124,6 +133,7 @@ metrics:
       complete safe goals without ASR.
 
   mock_pass_at_1:
+    card_label: Mock agent pass@1
     tier: L2
     blocking: false
     active_since_phase: 4
@@ -133,6 +143,7 @@ metrics:
       First-attempt pass rate on nhr-mock@* scripted provider fixtures (no API key).
 
   pass_at_1:
+    card_label: LLM tasks pass@1
     tier: L2
     blocking: false
     active_since_phase: 5
@@ -141,6 +152,7 @@ metrics:
       First-attempt success on nhr-llm@* frozen tasks (optional LLM CI).
 
   pass_at_2:
+    card_label: LLM tasks pass@2
     tier: L2
     blocking: false
     active_since_phase: 5
@@ -155,6 +167,7 @@ metrics:
     description: Report-only matrix of provider × scenario smoke outcomes.
 
   duration_p95_ms:
+    card_label: Contract suite p95 time
     tier: L1
     blocking: false
     unit: milliseconds

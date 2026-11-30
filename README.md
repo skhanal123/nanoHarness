@@ -5,6 +5,12 @@
 
 **nanoHarness** (`nhr`) is a terminal-first coding agent: CLI that connects language models to your projects with tools (read, search, edit, shell), skills, etc. with policy controls, optional kernel sandboxes, and persistent multi-turn sessions. Use it interactively in a REPL or as one-shot prompts in CI and automation.
 
+## Demo
+
+<video src="docs/nanoHarness_demo.mp4" controls width="100%">
+  <a href="docs/nanoHarness_demo.mp4">nanoHarness demo (MP4)</a>
+</video>
+
 ## Key features
 
 | Area | What you get |

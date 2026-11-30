@@ -72,6 +72,7 @@ Options:
   --bash-policy    Bash approval: auto (default with --profile full and --sandbox auto), prompt (always ask), or deny
   --new-session    Interactive: start a fresh saved conversation instead of resuming the active one
   --resume <id|n>  Interactive: open a saved conversation by list index (with /sessions) or session id
+  --delete-session <id|n|title>  Delete a saved conversation (list index, id, or title); exits without REPL
   --no-session-store  Opt out of saving conversations (RAM-only REPL; persistence is on by default)
   --no-mcp         Do not load user or workspace MCP config or start MCP servers
   --no-skills      Do not load the skill catalog (shipped, user, or project skills; disables /skills and invoke)
@@ -174,6 +175,7 @@ const { values, positionals } = parseArgs({
     "bash-policy": { type: "string" },
     "new-session": { type: "boolean", default: false },
     resume: { type: "string" },
+    "delete-session": { type: "string" },
     "no-session-store": { type: "boolean", default: false },
     "no-mcp": { type: "boolean", default: false },
     "no-skills": { type: "boolean", default: false },
@@ -208,6 +210,53 @@ if (values.workspace) {
   }
 }
 
+const workspace = getWorkspaceRoot();
+
+if (values["delete-session"] !== undefined) {
+  const target = values["delete-session"].trim();
+  if (!target) {
+    console.error(
+      "nhr: --delete-session requires a list index, session id, or title",
+    );
+    process.exit(1);
+  }
+  if (values.prompt || values.invoke) {
+    console.error("nhr: --delete-session cannot be used with one-shot mode");
+    process.exit(1);
+  }
+  if (values.resume || values["new-session"]) {
+    console.error(
+      "nhr: --delete-session cannot be used with --resume or --new-session",
+    );
+    process.exit(1);
+  }
+  if (values["no-session-store"]) {
+    console.error(
+      "nhr: --delete-session requires the session store (omit --no-session-store)",
+    );
+    process.exit(1);
+  }
+  let deleteStore: SessionStore;
+  try {
+    deleteStore = createSqliteSessionStore();
+  } catch (e) {
+    console.error(
+      `nhr: session store: ${e instanceof Error ? e.message : String(e)}`,
+    );
+    process.exit(1);
+  }
+  const removed = deleteStore.deleteSession(workspace, target);
+  deleteStore.close();
+  if (!removed) {
+    console.error(`nhr: no saved session matches "${target}"`);
+    process.exit(1);
+  }
+  console.log(
+    `Deleted "${removed.title}" (${removed.id.slice(0, 8)}).`,
+  );
+  process.exit(0);
+}
+
 const oneShotRequested = Boolean(values.prompt || values.invoke);
 
 if (values.trust && !oneShotRequested) {
@@ -240,7 +289,6 @@ if (!isToolProfile(profileArg)) {
 Run nhr --help for details.`);
   process.exit(1);
 }
-const workspace = getWorkspaceRoot();
 let mcpSession;
 try {
   mcpSession = await openMcpSession({

@@ -33,11 +33,13 @@ export interface SessionStore {
   /** Create persisted session on first real user prompt; auto-title from line (US-H15). */
   beginSession(workspaceRoot: string, firstUserLine: string): string;
   listSessions(workspaceRoot: string): SessionRow[];
-  /** Activate a saved session by 1-based list index or id (full or unique prefix). */
+  /** Activate a saved session by 1-based list index, id (full or unique prefix), or exact title. */
   resumeSession(
     workspaceRoot: string,
     target: string,
   ): { sessionId: string; messages: Message[] } | null;
+  /** Remove a saved session by list index, id (full or unique prefix), or exact title. */
+  deleteSession(workspaceRoot: string, target: string): SessionRow | null;
   /** Replace on-disk messages with the in-memory transcript (e.g. after /clear). */
   replaceMessages(sessionId: string, messages: Message[]): void;
   /** Append messages written since `fromSeq` (normal turn persistence). */
@@ -198,6 +200,8 @@ function resolveSessionId(
     r.id.toLowerCase().startsWith(lowered),
   );
   if (prefixMatches.length === 1) return prefixMatches[0]!.id;
+  const titleMatches = rows.filter((r) => r.title.toLowerCase() === lowered);
+  if (titleMatches.length === 1) return titleMatches[0]!.id;
   return undefined;
 }
 
@@ -276,6 +280,16 @@ export function createSqliteSessionStore(dbPath = stateDbPath()): SessionStore {
         `UPDATE sessions SET is_active = 1, updated_at = ? WHERE id = ?`,
       ).run(nowIso(), sessionId);
       return { sessionId, messages: loadMessages(db, sessionId) };
+    },
+
+    deleteSession(workspaceRoot: string, target: string) {
+      const { id: projectId } = ensureProject(db, workspaceRoot);
+      const rows = sessionRowsForProject(db, projectId);
+      const sessionId = resolveSessionId(rows, target);
+      if (!sessionId) return null;
+      const row = rows.find((r) => r.id === sessionId)!;
+      db.prepare(`DELETE FROM sessions WHERE id = ?`).run(sessionId);
+      return row;
     },
 
     replaceMessages(sessionId: string, messages: Message[]) {
@@ -369,6 +383,7 @@ export function createNoopSessionStore(): SessionStore {
     beginSession: () => "",
     listSessions: () => [],
     resumeSession: () => null,
+    deleteSession: () => null,
     replaceMessages: () => {},
     appendMessages: () => {},
     setTitle: () => {},

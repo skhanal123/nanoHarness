@@ -40,6 +40,10 @@ assert(
   "help documents --no-session-store",
 );
 assert(
+  help.stdout.includes("--delete-session"),
+  "help documents --delete-session",
+);
+assert(
   help.stdout.includes("persist by default") ||
     help.stdout.includes("persistence is on by default"),
   "help states interactive persistence is default",
@@ -184,6 +188,39 @@ try {
   assert(
     store2.resumeSession(workspaceA, "not-a-session") === null,
     "resume rejects unknown target",
+  );
+
+  const deleteTargetId = store2.beginSession(workspaceA, "delete me");
+  store2.appendMessages(deleteTargetId, [
+    { role: "user", content: "delete me" },
+  ]);
+  store2.setTitle(deleteTargetId, "Marked for deletion");
+  const deleted = store2.deleteSession(workspaceA, "Marked for deletion");
+  assert(deleted?.id === deleteTargetId, "delete by exact title");
+  assert(
+    !store2.listSessions(workspaceA).some((s) => s.id === deleteTargetId),
+    "deleted session removed from list",
+  );
+
+  const byIndexId = store2.beginSession(workspaceA, "index delete");
+  const listBeforeDelete = store2.listSessions(workspaceA);
+  const deletedByIndex = store2.deleteSession(workspaceA, "1");
+  assert(
+    deletedByIndex?.id === listBeforeDelete[0]?.id,
+    "delete by list index 1 (most recent)",
+  );
+
+  const forIdDelete = store2.beginSession(workspaceA, "id delete target");
+  const deletedById = store2.deleteSession(workspaceA, forIdDelete);
+  assert(deletedById?.id === forIdDelete, "delete by full session id");
+  assert(
+    !store2.listSessions(workspaceA).some((s) => s.id === forIdDelete),
+    "delete by id removes row",
+  );
+
+  assert(
+    store2.deleteSession(workspaceA, "no-such-session") === null,
+    "delete rejects unknown target",
   );
 
   store2.close();

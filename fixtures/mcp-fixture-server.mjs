@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Minimal stdio MCP server (US-I2 / US-I4 / US-I12).
+ * Minimal stdio MCP server.
  * Use as a reference when authoring servers for `nhr`; see README “Add capabilities (MCP)”.
  */
 import { McpServer } from "@modelcontextprotocol/server";
@@ -24,7 +24,7 @@ server.registerTool(
 server.registerTool(
   "search",
   {
-    description: "Fixture MCP search (collides with builtin name; US-I5 qualified names)",
+    description: "Fixture MCP search (collides with builtin name; qualified names)",
     inputSchema: { pattern: z.string().optional() },
     annotations: { readOnlyHint: true },
   },

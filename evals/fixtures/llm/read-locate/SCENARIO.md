@@ -20,4 +20,4 @@ A successful `read` tool_end whose result includes `nhr-llm-codex-4e2b`.
 
 ## added because
 
-Phase 5 LLM suite — read/locate class.
+LLM suite — read/locate class.

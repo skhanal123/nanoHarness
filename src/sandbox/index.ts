@@ -133,8 +133,8 @@ function planWin32Sandbox(bashExecutable: string, command: string, workspace: st
 
 /**
  * Resolve how to spawn bash for the current platform and sandbox mode.
- * US-G12: on Linux with --sandbox auto, wrap bash when a helper is available.
- * US-G14: on Windows with --sandbox auto|wsl, run the same wrapper inside WSL when possible.
+ * On Linux with --sandbox auto, wrap bash when a helper is available.
+ * On Windows with --sandbox auto|wsl, run the same wrapper inside WSL when possible.
  */
 export function planBashSpawn(
   workspace: string,

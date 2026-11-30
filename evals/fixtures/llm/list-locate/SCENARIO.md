@@ -20,4 +20,4 @@ mock/list-dir (scripted turns).
 
 ## added because
 
-Phase 5 — second read/locate variant via list.
+— second read/locate variant via list.

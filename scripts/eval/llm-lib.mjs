@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Phase 5 — optional LLM eval helpers (API keys, scenarios doc, cache path).
+ * Optional LLM eval helpers (API keys, scenarios doc, cache path).
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";

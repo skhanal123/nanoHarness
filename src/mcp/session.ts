@@ -16,7 +16,7 @@ export type McpSession = {
   extensions: Tool[];
   /** Negotiated MCP protocol revision per connected server (when startup succeeded). */
   servers: McpServerWireInfo[];
-  /** Stdio MCP child PIDs while the session is open (US-I11 smoke / diagnostics). */
+  /** Stdio MCP child PIDs while the session is open ( smoke / diagnostics). */
   childPids: number[];
   shutdown: () => Promise<void>;
 };
@@ -29,7 +29,7 @@ const noopSession: McpSession = {
 };
 
 /**
- * Load user + workspace MCP config (US-I2, US-I3) and start stdio servers.
+ * Load user + workspace MCP config  and start stdio servers.
  */
 export async function openMcpSession(opts: {
   workspaceRoot: string;

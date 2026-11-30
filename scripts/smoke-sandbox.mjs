@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** Smoke tests for US-G12 (Linux sandbox argv planning). */
+/** Smoke tests for Linux sandbox argv planning). */
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";

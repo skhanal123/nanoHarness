@@ -1,5 +1,5 @@
 # nanoHarness evaluation metrics — terms, tiers, and release blocking flags.
-# Consumed by scripts/eval/report.mjs (Phase 1+). Phase 0: spec only.
+# Consumed by scripts/eval/report.mjs.
 
 schema: nanoharness-metrics/v1
 

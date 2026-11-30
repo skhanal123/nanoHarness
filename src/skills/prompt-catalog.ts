@@ -3,7 +3,7 @@ import type { SkillCatalog } from "./catalog.ts";
 export const SKILL_CATALOG_START = "<!-- nhr-skill-catalog -->";
 
 /**
- * L1.5 skill catalog — metadata only; no SKILL.md bodies (US-K2/K3).
+ * L1.5 skill catalog — metadata only; no SKILL.md bodies (K3).
  */
 export function formatSkillCatalogPromptSection(catalog: SkillCatalog): string | undefined {
   if (catalog.entries.size === 0) return undefined;

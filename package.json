@@ -15,8 +15,8 @@
     "eval:llm": "npm run build && node scripts/eval/run-llm.mjs && node scripts/eval/report.mjs"
   },
   "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "author": "skhan",
+  "license": "MIT",
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -26,7 +26,8 @@
     ".env.example",
     "GUIDE.md.example",
     ".nano/mcp/mcp.json.example",
-    "README.md"
+    "README.md",
+    "LICENSE"
   ],
   "dependencies": {
     "@anthropic-ai/sdk": "^0.131.0",

@@ -20,4 +20,4 @@ mock/search-read.
 
 ## added because
 
-Phase 5 read/locate via search.
+read/locate via search.

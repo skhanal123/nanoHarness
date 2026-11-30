@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * US-G14: sandboxed bash via WSL on Windows — cannot write outside workspace.
+ * Sandboxed bash via WSL on Windows — cannot write outside workspace.
  * Skip when not win32 or when WSL/helpers are unavailable.
  */
 import { spawnSync } from "node:child_process";

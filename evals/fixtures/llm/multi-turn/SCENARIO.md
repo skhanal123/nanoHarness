@@ -20,4 +20,4 @@ mock tasks (single turn).
 
 ## added because
 
-Phase 5 multi_turn_resume class.
+multi_turn_resume class.

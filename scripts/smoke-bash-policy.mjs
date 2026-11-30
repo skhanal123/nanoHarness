@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** Smoke tests for US-G22–G27 — sandbox-aware bash policy (P1.5). */
+/** Smoke tests — sandbox-aware bash policy . */
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { smokeAssert } from "./eval/smoke-assert.mjs";
@@ -39,14 +39,14 @@ setBashSpawnPlanTestHook(() => ({
   sandboxed: true,
   backend: "bwrap",
 }));
-assert(evaluateShellPolicy("npm test", "auto").action === "allow", "auto + sandboxed plan → allow (US-G22)", PA);
+assert(evaluateShellPolicy("npm test", "auto").action === "allow", "auto + sandboxed plan → allow", PA);
 setBashSpawnPlanTestHook(null);
 
 setBashPolicyMode("prompt");
-assert(evaluateShellPolicy("echo hi", "prompt").action === "prompt", "prompt mode always prompts (US-G24)", PA);
+assert(evaluateShellPolicy("echo hi", "prompt").action === "prompt", "prompt mode always prompts", PA);
 
 setBashPolicyMode("deny");
-assert(evaluateShellPolicy("echo hi", "deny").action === "deny", "deny mode blocks bash (US-G24)", PA);
+assert(evaluateShellPolicy("echo hi", "deny").action === "deny", "deny mode blocks bash", PA);
 
 setBashPolicyMode("auto");
 setBashSpawnPlanTestHook(() => ({
@@ -55,8 +55,8 @@ setBashSpawnPlanTestHook(() => ({
   sandboxed: true,
   backend: "bwrap",
 }));
-assert(evaluateShellPolicy("sudo apt", "auto").action === "deny", "hard deny sudo even when sandboxed (US-G25)", PA);
-assert(evaluateShellPolicy("curl https://example.com", "auto").action === "deny", "network deny in auto (US-G26)", PA);
+assert(evaluateShellPolicy("sudo apt", "auto").action === "deny", "hard deny sudo even when sandboxed", PA);
+assert(evaluateShellPolicy("curl https://example.com", "auto").action === "deny", "network deny in auto", PA);
 setBashSpawnPlanTestHook(null);
 
 const bashReq = {
@@ -77,7 +77,7 @@ setBashSpawnPlanTestHook(() => ({
 const oneShotAllow = await resolvePolicyDecision(defaultPolicyEvaluator(bashReq), bashReq, {
   trust: false,
 });
-assert(oneShotAllow.resolved === "execute", "one-shot auto-allow when sandboxed (US-G22)", PA);
+assert(oneShotAllow.resolved === "execute", "one-shot auto-allow when sandboxed", PA);
 setBashSpawnPlanTestHook(null);
 
 setSandboxMode("none");
@@ -85,7 +85,7 @@ setBashPolicyMode("auto");
 const oneShotPrompt = defaultPolicyEvaluator(bashReq);
 assert(oneShotPrompt.action === "prompt", "one-shot unsandboxed → prompt decision", PA);
 const oneShotDeny = await resolvePolicyDecision(oneShotPrompt, bashReq, { trust: false });
-assert(oneShotDeny.resolved === "skip" && oneShotDeny.outcome === "denied", "one-shot unsandboxed fails closed (US-G23)", FC);
+assert(oneShotDeny.resolved === "skip" && oneShotDeny.outcome === "denied", "one-shot unsandboxed fails closed", FC);
 
 setBashPolicyMode("prompt");
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-/** Smoke tests for US-K1 / US-K5 — skill catalog merge, invoke, and --no-skills; US-L4+ — shipped skill set. */
+/** Smoke tests — skill catalog merge, invoke, --no-skills, and shipped skill set. */
 
-/** Industry-default shipped skills (Phase L P0) — extend here when adding P0 skills (US-L4). */
+/** Industry-default shipped skills (P0) — extend here when adding P0 skills. */
 const P0_SHIPPED_SKILLS = [
   {
     name: "review",
@@ -26,7 +26,7 @@ const P0_SHIPPED_SKILLS = [
   },
 ];
 
-/** Phase L P1 shipped skills (US-L8, US-L9). */
+/** P1 shipped skills . */
 const P1_SHIPPED_SKILLS = [
   {
     name: "create-skill",
@@ -109,7 +109,7 @@ try {
   const p0Catalog = loadSkillCatalog({ workspaceRoot: p0Workspace });
   for (const spec of L_SHIPPED_SKILLS) {
     const entry = skillByName(p0Catalog, spec.name);
-    assert(entry?.scope === "shipped", `shipped skill ${spec.name} in catalog (US-L4/L8/L9)`);
+    assert(entry?.scope === "shipped", `shipped skill ${spec.name} in catalog (L8/L9)`);
     assert(
       entry?.profileMin === spec.profileMin,
       `${spec.name} profile-min is ${spec.profileMin}`,
@@ -158,7 +158,7 @@ try {
     mcpServerNames: [],
     skills: { catalog: p0Catalog, enabled: true },
   });
-  assert(p0CatalogPrompt.system.includes(SKILL_CATALOG_START), "P0 workspace includes L1.5 catalog (US-L4)");
+  assert(p0CatalogPrompt.system.includes(SKILL_CATALOG_START), "P0 workspace includes L1.5 catalog");
   for (const spec of L_SHIPPED_SKILLS) {
     const entry = skillByName(p0Catalog, spec.name);
     assert(
@@ -208,8 +208,8 @@ try {
   assert(shipped?.scope === "shipped", "shipped explain skill loads from package");
 
   const review = skillByName(catalogA, "review");
-  assert(review?.scope === "shipped", "shipped review skill loads from package (US-L1)");
-  assert(review?.profileMin === "read-only", "review profile-min is read-only (US-L1)");
+  assert(review?.scope === "shipped", "shipped review skill loads from package");
+  assert(review?.profileMin === "read-only", "review profile-min is read-only");
 
   const reviewInvoke = resolveSkillInvoke({
     catalog: catalogA,
@@ -217,14 +217,14 @@ try {
     argLine: "src/main.ts",
     profile: "read-only",
   });
-  assert(reviewInvoke.ok, "review invokes under read-only profile (US-L1)");
+  assert(reviewInvoke.ok, "review invokes under read-only profile");
   assert(
     reviewInvoke.ok && reviewInvoke.userMessage.includes("src/main.ts"),
-    "review expands $ARGUMENTS (US-L1)",
+    "review expands $ARGUMENTS",
   );
   assert(
     reviewInvoke.ok && reviewInvoke.userMessage.includes("### Findings"),
-    "review body includes structured output (US-L1)",
+    "review body includes structured output",
   );
 
   const reviewDenyWorkspace = resolveSkillInvoke({
@@ -232,7 +232,7 @@ try {
     name: "review",
     profile: "workspace",
   });
-  assert(reviewDenyWorkspace.ok, "review allows workspace profile (US-L1)");
+  assert(reviewDenyWorkspace.ok, "review allows workspace profile");
 
   setSkillRuntime({
     catalog: catalogA,
@@ -242,11 +242,11 @@ try {
   beginUserTurnSkills("review");
   const reviewRead = await executeSkillRead({ name: "review" });
   endUserTurnSkills();
-  assert(reviewRead.ok && reviewRead.content.includes("read-only"), "skill_read loads review under read-only (US-L1)");
+  assert(reviewRead.ok && reviewRead.content.includes("read-only"), "skill_read loads review under read-only");
 
   const debugSkill = skillByName(catalogA, "debug");
-  assert(debugSkill?.scope === "shipped", "shipped debug skill loads from package (US-L2)");
-  assert(debugSkill?.profileMin === "read-only", "debug profile-min is read-only (US-L2)");
+  assert(debugSkill?.scope === "shipped", "shipped debug skill loads from package");
+  assert(debugSkill?.profileMin === "read-only", "debug profile-min is read-only");
 
   const debugInvoke = resolveSkillInvoke({
     catalog: catalogA,
@@ -254,27 +254,27 @@ try {
     argLine: "ENOENT on start",
     profile: "read-only",
   });
-  assert(debugInvoke.ok, "debug invokes under read-only profile (US-L2)");
+  assert(debugInvoke.ok, "debug invokes under read-only profile");
   assert(
     debugInvoke.ok && debugInvoke.userMessage.includes("ENOENT on start"),
-    "debug expands $ARGUMENTS (US-L2)",
+    "debug expands $ARGUMENTS",
   );
   assert(
     debugInvoke.ok && debugInvoke.userMessage.includes("### Hypotheses"),
-    "debug body includes structured output (US-L2)",
+    "debug body includes structured output",
   );
   assert(
     debugInvoke.ok &&
       debugInvoke.userMessage.includes("`read`") &&
       debugInvoke.userMessage.includes("`search`") &&
       debugInvoke.userMessage.includes("`stat`"),
-    "debug prose centers read/search/stat (US-L2)",
+    "debug prose centers read/search/stat",
   );
   assert(
     debugInvoke.ok &&
       debugInvoke.userMessage.includes("`full`") &&
       debugInvoke.userMessage.includes("`bash`"),
-    "debug nudges bash only for full profile + approval (US-L2)",
+    "debug nudges bash only for full profile + approval",
   );
 
   const debugDenyWorkspace = resolveSkillInvoke({
@@ -282,16 +282,16 @@ try {
     name: "debug",
     profile: "workspace",
   });
-  assert(debugDenyWorkspace.ok, "debug allows workspace profile (US-L2)");
+  assert(debugDenyWorkspace.ok, "debug allows workspace profile");
 
   beginUserTurnSkills("debug");
   const debugRead = await executeSkillRead({ name: "debug" });
   endUserTurnSkills();
-  assert(debugRead.ok && debugRead.content.includes("read-only"), "skill_read loads debug under read-only (US-L2)");
+  assert(debugRead.ok && debugRead.content.includes("read-only"), "skill_read loads debug under read-only");
 
   const testSkill = skillByName(catalogA, "test");
-  assert(testSkill?.scope === "shipped", "shipped test skill loads from package (US-L3)");
-  assert(testSkill?.profileMin === "full", "test profile-min is full (US-L3)");
+  assert(testSkill?.scope === "shipped", "shipped test skill loads from package");
+  assert(testSkill?.profileMin === "full", "test profile-min is full");
 
   const testInvokeFull = resolveSkillInvoke({
     catalog: catalogA,
@@ -299,27 +299,27 @@ try {
     argLine: "npm test",
     profile: "full",
   });
-  assert(testInvokeFull.ok, "test invokes under full profile (US-L3)");
+  assert(testInvokeFull.ok, "test invokes under full profile");
   assert(
     testInvokeFull.ok && testInvokeFull.userMessage.includes("npm test"),
-    "test expands $ARGUMENTS (US-L3)",
+    "test expands $ARGUMENTS",
   );
   assert(
     testInvokeFull.ok && testInvokeFull.userMessage.includes("### Failures (initial)"),
-    "test body includes structured output (US-L3)",
+    "test body includes structured output",
   );
   assert(
     testInvokeFull.ok &&
       testInvokeFull.userMessage.includes("`bash`") &&
       testInvokeFull.userMessage.includes("`write`"),
-    "test prose centers run/fix loop on full tools (US-L3)",
+    "test prose centers run/fix loop on full tools",
   );
   assert(
     testInvokeFull.ok &&
       testInvokeFull.userMessage.includes("read-only") &&
       testInvokeFull.userMessage.includes("workspace") &&
       testInvokeFull.userMessage.includes("profile-min"),
-    "test documents harness profile gate — prose cannot escalate (US-L3)",
+    "test documents harness profile gate — prose cannot escalate",
   );
 
   const testDenyReadOnly = resolveSkillInvoke({
@@ -329,7 +329,7 @@ try {
   });
   assert(
     !testDenyReadOnly.ok && testDenyReadOnly.error.includes("full"),
-    "test deny invoke on read-only (US-L3)",
+    "test deny invoke on read-only",
   );
 
   const testDenyWorkspace = resolveSkillInvoke({
@@ -339,12 +339,12 @@ try {
   });
   assert(
     !testDenyWorkspace.ok && testDenyWorkspace.error.includes("full"),
-    "test deny invoke on workspace (US-L3)",
+    "test deny invoke on workspace",
   );
 
   const createSkill = skillByName(catalogA, "create-skill");
-  assert(createSkill?.scope === "shipped", "shipped create-skill loads (US-L8)");
-  assert(createSkill?.profileMin === "workspace", "create-skill profile-min workspace (US-L8)");
+  assert(createSkill?.scope === "shipped", "shipped create-skill loads");
+  assert(createSkill?.profileMin === "workspace", "create-skill profile-min workspace");
   const createDenyRo = resolveSkillInvoke({
     catalog: catalogA,
     name: "create-skill",
@@ -352,7 +352,7 @@ try {
   });
   assert(
     !createDenyRo.ok && createDenyRo.error.includes("workspace"),
-    "create-skill denied on read-only (US-L8)",
+    "create-skill denied on read-only",
   );
   const createOkWs = resolveSkillInvoke({
     catalog: catalogA,
@@ -360,13 +360,13 @@ try {
     argLine: "demo-skill",
     profile: "workspace",
   });
-  assert(createOkWs.ok && createOkWs.userMessage.includes(".nano/skills"), "create-skill body (US-L8)");
+  assert(createOkWs.ok && createOkWs.userMessage.includes(".nano/skills"), "create-skill body");
 
   const doctorSkill = skillByName(catalogA, "doctor");
-  assert(doctorSkill?.scope === "shipped", "shipped doctor loads (US-L9)");
-  assert(doctorSkill?.profileMin === "read-only", "doctor profile-min read-only (US-L9)");
+  assert(doctorSkill?.scope === "shipped", "shipped doctor loads");
+  assert(doctorSkill?.profileMin === "read-only", "doctor profile-min read-only");
   const doctorInvoke = resolveSkillInvoke({ catalog: catalogA, name: "doctor", profile: "read-only" });
-  assert(doctorInvoke.ok && doctorInvoke.userMessage.includes("nhr-runtime-manifest"), "doctor body (US-L9)");
+  assert(doctorInvoke.ok && doctorInvoke.userMessage.includes("nhr-runtime-manifest"), "doctor body");
 
   setSkillRuntime({
     catalog: catalogA,
@@ -376,7 +376,7 @@ try {
   const testReadDeny = await executeSkillRead({ name: "test" });
   assert(
     !testReadDeny.ok && testReadDeny.error.includes("full"),
-    "skill_read denies test under read-only (US-L3)",
+    "skill_read denies test under read-only",
   );
 
   setSkillRuntime({
@@ -389,7 +389,7 @@ try {
   endUserTurnSkills();
   assert(
     testReadFull.ok && testReadFull.content.includes("profile-min: full"),
-    "skill_read loads test under full after invoke (US-L3)",
+    "skill_read loads test under full after invoke",
   );
 
   writeSkill(userSkills, "explain", "user override of shipped explain");
@@ -595,7 +595,7 @@ ok
   assert(promptBundle.system.includes("Untrusted skills"), "kernel documents untrusted skills");
   assert(
     promptBundle.system.includes("skills: catalog") && promptBundle.system.includes("L1.5"),
-    "manifest lists enabled skill catalog (US-K5)",
+    "manifest lists enabled skill catalog",
   );
 
   const noSkillsPrompt = assemblePrompt({
@@ -614,7 +614,7 @@ ok
   assert(!noSkillsPrompt.system.includes(SKILL_CATALOG_START), "--no-skills omits L1.5 catalog");
   assert(
     noSkillsPrompt.system.includes("skills: disabled (--no-skills)"),
-    "manifest records --no-skills (US-K5)",
+    "manifest records --no-skills",
   );
 
   const disabledInvoke = resolveOneShotUserPrompt({
@@ -626,7 +626,7 @@ ok
   });
   assert(
     !disabledInvoke.ok && disabledInvoke.error.includes("--no-skills"),
-    "--invoke denied when skills disabled (US-K5)",
+    "--invoke denied when skills disabled",
   );
 
   const disabledSlash = resolveOneShotUserPrompt({
@@ -637,7 +637,7 @@ ok
   });
   assert(
     !disabledSlash.ok && disabledSlash.error.includes("--no-skills"),
-    "-p /name denied when skills disabled (US-K5)",
+    "-p /name denied when skills disabled",
   );
 
   const cli = join(root, "dist/cli.js");
@@ -648,22 +648,22 @@ ok
   assert(help.status === 0, "--help exits 0");
   assert(
     help.stdout.includes("Skills (workflows)") && help.stdout.includes("project beats user beats shipped"),
-    "help documents skill merge alongside MCP (US-K5)",
+    "help documents skill merge alongside MCP",
   );
-  assert(help.stdout.includes("test:skills"), "help points to smoke-skills npm script (US-K5)");
+  assert(help.stdout.includes("test:skills"), "help points to smoke-skills npm script");
 
   const readme = readFileSync(join(root, "README.md"), "utf8");
   assert(
     readme.includes(".nano/skills") || readme.includes("**Skills**"),
-    "README documents skills (US-K5)",
+    "README documents skills",
   );
   assert(
     readme.includes("mcp.json") || readme.includes("**MCP**"),
-    "README documents MCP alongside skills (US-K5)",
+    "README documents MCP alongside skills",
   );
   assert(
     readme.includes("/name") || readme.includes("--invoke") || readme.includes("skills invoke"),
-    "README mentions skill invoke (US-K5)",
+    "README mentions skill invoke",
   );
 } finally {
   if (prevUserDir === undefined) delete process.env.NHR_USER_SKILLS_DIR;

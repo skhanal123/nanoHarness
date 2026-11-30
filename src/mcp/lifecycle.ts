@@ -1,5 +1,5 @@
 /**
- * Ensure MCP stdio children are torn down on abrupt process exit (US-I11).
+ * Ensure MCP stdio children are torn down on abrupt process exit.
  */
 export function attachMcpExitHooks(
   shutdown: () => void | Promise<void>,

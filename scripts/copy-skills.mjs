@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** Copy shipped skills into dist/ for runtime discovery (Phase K). */
+/** Copy shipped skills into dist/ for runtime discovery. */
 import { cpSync, mkdirSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";

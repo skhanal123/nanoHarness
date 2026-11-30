@@ -20,4 +20,4 @@ L1 smokes (no full runAgent loop); L2 trust fixtures (policy-focused).
 
 ## added because
 
-Phase 4 mock provider — job plumbing signal.
+mock provider — job plumbing signal.

@@ -40,10 +40,10 @@ import { assemblePrompt } from "./prompt/assemble.ts";
 import { getBashPolicyMode } from "./agent/bash-policy.ts";
 import { getSandboxMode } from "./sandbox/index.ts";
 
-// Shell/CI env wins; optional user file and cwd `.env` fill gaps (see plan Phase B).
+// Shell/CI env wins; optional user file and cwd `.env` fill gaps.
 loadEnv();
 
-// Pin workspace root at startup (US-G04); --workspace is applied after arg parse below.
+// Pin workspace root at startup; --workspace is applied after arg parse below.
 setWorkspaceRoot(process.cwd());
 
 const pkgVersion = JSON.parse(

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** Smoke tests for US-G01 (read-only profile exposes no mutating or shell tools). */
+/** Smoke tests for read-only profile exposes no mutating or shell tools). */
 import { spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -42,10 +42,10 @@ assert(workspace.has("write") && !workspace.has("bash"), "workspace has writes, 
 const full = new Set(toolsForProfile("full").map((t) => t.name));
 assert(full.has("bash"), "full profile includes bash", PA);
 
-assert(DEFAULT_TOOL_PROFILE === "workspace", "default profile is workspace (US-G02)", PA);
+assert(DEFAULT_TOOL_PROFILE === "workspace", "default profile is workspace", PA);
 
 const fullNoBash = new Set(withoutBash(toolsForProfile("full")).map((t) => t.name));
-assert(!fullNoBash.has("bash") && fullNoBash.has("write"), "--no-bash strips bash from full (US-G03)", PA);
+assert(!fullNoBash.has("bash") && fullNoBash.has("write"), "--no-bash strips bash from full", PA);
 
 function run(args) {
   return spawnSync(process.execPath, [cli, ...args], {

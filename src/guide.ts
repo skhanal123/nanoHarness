@@ -1,13 +1,13 @@
 /**
- * Optional workspace project guide (Phase H L2).
+ * Optional workspace project guide.
  * {@link GUIDE_FILE_NAME} should contain repo-specific conventions only — not harness kernel
- * prose, runtime manifest facts, or tool descriptions (US-J2). See README and `nhr --help`.
+ * prose, runtime manifest facts, or tool descriptions. See README and `nhr --help`.
  */
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 export const GUIDE_FILE_NAME = "GUIDE.md";
-/** Byte cap for project guide (Phase H — US-H9). */
+/** Byte cap for project guide. */
 export const GUIDE_MAX_BYTES = 32 * 1024;
 
 export const GUIDE_DELIM_START = "<!-- nhr-project-guide -->";
@@ -31,7 +31,7 @@ function truncateUtf8Bytes(buf: Buffer, maxBytes: number): string {
   return buf.subarray(0, end).toString("utf8");
 }
 
-/** Load optional workspace `GUIDE.md` body (US-H8, US-H9). */
+/** Load optional workspace `GUIDE.md` body . */
 export function loadProjectGuide(workspaceRoot: string): ProjectGuideLoad {
   const path = guideFilePath(workspaceRoot);
   if (!existsSync(path)) return {};

@@ -1,18 +1,18 @@
 /**
- * Strip values that look like secrets from strings we print to the console (US-B4).
+ * Strip values that look like secrets from strings we print to the console.
  * Does not log env var names beyond what we already print for "missing key" errors.
  */
 
 const SENSITIVE_ENV_KEY =
   /(?:API[_-]?KEY|_SECRET|SECRET[_A-Z]|_TOKEN|TOKEN|PASSWORD|AUTH|BEARER|PRIVATE[_-]?KEY)/i;
 
-/** Whether an env var name should not be forwarded to shell children (US-G16). */
+/** Whether an env var name should not be forwarded to shell children. */
 export function isSensitiveEnvKey(key: string): boolean {
   return SENSITIVE_ENV_KEY.test(key) || /_KEY$/i.test(key);
 }
 
 /**
- * Copy of the current process env with credentials stripped, for bash spawns (US-G16).
+ * Copy of the current process env with credentials stripped, for bash spawns.
  */
 export function envForShellChild(): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env };

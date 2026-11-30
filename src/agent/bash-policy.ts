@@ -18,7 +18,7 @@ export function setBashPolicyMode(mode: BashPolicyMode): void {
   bashPolicyMode = mode;
 }
 
-/** Default per plan P1.5: auto only when full profile and sandbox auto. */
+/** Default: auto only when full profile and sandbox auto. */
 export function defaultBashPolicyFor(profile: string, sandbox: SandboxMode): BashPolicyMode {
   return profile === "full" && sandbox === "auto" ? "auto" : "prompt";
 }
@@ -44,7 +44,7 @@ const HARD_DENY: { test: (command: string) => boolean; reason: string }[] = [
 
 const NETWORK_TOOLS = /\b(curl|wget|nc|ncat|netcat|telnet|ftp|ssh|scp|sftp)\b/i;
 
-/** Test hook so policy smoke tests can assert auto-allow without bwrap (US-G27). */
+/** Test hook so policy smoke tests can assert auto-allow without bwrap. */
 let bashSpawnPlanTestHook: ((workspace: string, bash: string, command: string) => BashSpawnPlan | null) | null =
   null;
 
@@ -68,7 +68,7 @@ function hardDenyReason(command: string): string | null {
 }
 
 /**
- * P1.5 shell policy — uses the same {@link planBashSpawn} path as the bash tool (US-G22, US-G27).
+ * Sandbox-aware shell policy — uses the same {@link planBashSpawn} path as the bash tool.
  */
 export function evaluateShellPolicy(
   command: string,
@@ -95,7 +95,7 @@ export function evaluateShellPolicy(
     };
   }
 
-  // mode === "auto" (US-G26)
+  // mode === "auto"
   if (NETWORK_TOOLS.test(trimmed)) {
     return {
       action: "deny",

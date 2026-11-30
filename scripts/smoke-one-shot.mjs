@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Smoke tests for US-F2 (one-shot `nhr -p`) and US-F5 (non-TTY without -p fails fast).
+ * Smoke tests for one-shot `nhr -p`) and  (non-TTY without -p fails fast).
  */
 import { spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";
@@ -34,7 +34,7 @@ assert(help.stdout.includes("/clear"), "help documents /clear");
 assert(help.stdout.includes("--trust"), "help documents --trust for one-shot");
 assert(
   help.stdout.includes("open-network MCP") || help.stdout.includes("mutating MCP"),
-  "help documents one-shot MCP policy (US-I9)",
+  "help documents one-shot MCP policy",
 );
 
 const trustNoPrompt = run(["--trust"]);

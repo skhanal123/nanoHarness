@@ -20,4 +20,4 @@ trust/skill-profile-min (deny path).
 
 ## added because
 
-Phase 5 skill_invoke class.
+skill_invoke class.

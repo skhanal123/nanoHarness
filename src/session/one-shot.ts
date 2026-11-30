@@ -9,9 +9,9 @@ export type OneShotOptions = {
   toolsByQualifiedName?: ReadonlyMap<string, Tool>;
   prompt: string;
   onEvent: (event: AgentEvent) => void;
-  /** Optional workspace guide from `GUIDE.md` (US-H8). */
+  /** Optional workspace guide from `GUIDE.md`. */
   system?: string;
-  /** Allow policy-prompted tools (e.g. bash) without interactive approval (US-G08). */
+  /** Allow policy-prompted tools (e.g. bash) without interactive approval. */
   trust?: boolean;
 };
 

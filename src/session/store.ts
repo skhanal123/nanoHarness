@@ -20,17 +20,17 @@ export type SessionRow = {
 export interface SessionStore {
   readonly enabled: boolean;
   projectId(workspaceRoot: string): string;
-  /** Resume active session for project, or empty in-memory context if none (US-H15). */
+  /** Resume active session for project, or empty in-memory context if none. */
   openActiveSession(workspaceRoot: string): {
     sessionId: string;
     messages: Message[];
   };
-  /** Clear active session on disk; defer new row until `beginSession` (US-H15). */
+  /** Clear active session on disk; defer new row until `beginSession`. */
   startNewSession(workspaceRoot: string): {
     sessionId: string;
     messages: Message[];
   };
-  /** Create persisted session on first real user prompt; auto-title from line (US-H15). */
+  /** Create persisted session on first real user prompt; auto-title from line. */
   beginSession(workspaceRoot: string, firstUserLine: string): string;
   listSessions(workspaceRoot: string): SessionRow[];
   /** Activate a saved session by 1-based list index, id (full or unique prefix), or exact title. */
@@ -369,7 +369,7 @@ export function createSqliteSessionStore(dbPath = stateDbPath()): SessionStore {
   return store;
 }
 
-/** RAM-only REPL — no disk writes (US-H7, opt-out via `--no-session-store` / US-H13). */
+/** RAM-only REPL — no disk writes; opt out via `--no-session-store`. */
 export function createNoopSessionStore(): SessionStore {
   return {
     enabled: false,

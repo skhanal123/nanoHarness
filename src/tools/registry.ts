@@ -11,7 +11,7 @@ export type BuildToolsetOptions = {
   /** Never expose bash (even when profile is `full`). */
   noBash?: boolean;
   /**
-   * MCP and other adapters (Phase I2). Each entry must declare `source`, `qualifiedName`,
+   * MCP and other adapters. Each entry must declare `source`, `qualifiedName`,
    * and use `name` equal to `qualifiedName` for provider-facing tool calls.
    */
   extensions?: Tool[];

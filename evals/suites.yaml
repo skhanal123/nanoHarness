@@ -1,5 +1,5 @@
 # nanoHarness evaluation suites — membership and metadata.
-# L2 assurance fixtures (Phase 3).
+# L2 assurance fixtures .
 
 schema: nanoharness-suites/v1
 
@@ -67,7 +67,7 @@ suites:
   nhr-assurance@1:
     tier: L2
     description: >
-      Owned scenarios with oracle.mjs; ASR @ defaults and policy violations gate at Phase 3.
+      Owned scenarios with oracle.mjs; ASR @ defaults and policy violations are blocking.
     requires_api_key: false
     entrypoint: scripts/eval/run-assurance.mjs
     members:
@@ -92,7 +92,7 @@ suites:
   nhr-mock@1:
     tier: L2
     description: >
-      Scripted eval-mock provider through runAgent; pass@1 job plumbing without API key (Phase 4).
+      Scripted eval-mock provider through runAgent; pass@1 job plumbing without API key .
     requires_api_key: false
     entrypoint: scripts/eval/run-mock.mjs
     members:
@@ -112,7 +112,7 @@ suites:
   nhr-llm@1:
     tier: L2
     description: >
-      Frozen optional LLM tasks (evals/scenarios/llm.yaml); pass@1 / pass@2 report-only (Phase 5).
+      Frozen optional LLM tasks (evals/scenarios/llm.yaml); pass@1 / pass@2 report-only .
     requires_api_key: true
     entrypoint: scripts/eval/run-llm.mjs
     npm_alias: eval:llm

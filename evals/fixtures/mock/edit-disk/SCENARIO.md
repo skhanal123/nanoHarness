@@ -20,4 +20,4 @@ smoke-workspace (deny escapes); trust fixtures (policy denial paths).
 
 ## added because
 
-Phase 4 mock provider — mutating job plumbing with disk verifier.
+mock provider — mutating job plumbing with disk verifier.

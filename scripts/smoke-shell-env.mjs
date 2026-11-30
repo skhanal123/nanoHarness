@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** Smoke tests for US-G16 (shell child env sanitization). */
+/** Smoke tests for shell child env sanitization). */
 import { spawn } from "node:child_process";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";

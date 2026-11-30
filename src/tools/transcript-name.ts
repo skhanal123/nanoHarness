@@ -6,7 +6,7 @@ export type ToolTranscriptNameInput = {
 };
 
 /**
- * Tool name as seen by the model, persisted transcript, and terminal tool lines (US-I5).
+ * Tool name as seen by the model, persisted transcript, and terminal tool lines.
  * Built-ins keep short names; MCP extensions always use `mcp__<server>__<tool>`.
  */
 export function toolTranscriptName(tool: ToolTranscriptNameInput): string {

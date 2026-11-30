@@ -37,7 +37,7 @@ export const SKILL_CATALOG_MAX_ENTRIES = 128;
 
 export type LoadSkillCatalogOpts = {
   workspaceRoot: string;
-  /** When false, returns an empty catalog (US-K5 `--no-skills`). */
+  /** When false, returns an empty catalog ( `--no-skills`). */
   enabled?: boolean;
 };
 
@@ -139,7 +139,7 @@ function mergeLayers(
 }
 
 /**
- * Discover shipped, user, and workspace skills; merge package → user → project (US-K1).
+ * Discover shipped, user, and workspace skills; merge package → user → project.
  * Invalid skills are skipped with stderr warnings; the run continues.
  */
 export function loadSkillCatalog(opts: LoadSkillCatalogOpts): SkillCatalog {

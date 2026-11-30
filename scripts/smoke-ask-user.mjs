@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** Smoke tests for US-L5 / US-L6 / US-L10 — ask_user tool, policy, and REPL prompt parsing. */
+/** Smoke tests — ask_user tool, policy, and REPL prompt parsing. */
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -63,7 +63,7 @@ const askReq = {
   trust: false,
 };
 
-assert(defaultPolicyEvaluator(askReq).action === "deny", "one-shot ask_user denied without trust (US-L6)");
+assert(defaultPolicyEvaluator(askReq).action === "deny", "one-shot ask_user denied without trust");
 
 const deny = await resolvePolicyDecision(defaultPolicyEvaluator(askReq), askReq, { trust: false });
 assert(deny.resolved === "skip" && deny.outcome === "denied", "resolvePolicy skips ask_user in one-shot");

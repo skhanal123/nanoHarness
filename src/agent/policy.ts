@@ -17,7 +17,7 @@ export type PolicyRequest = {
   trust: boolean;
   source?: ToolSource;
   qualifiedName?: string;
-  /** From MCP `openWorldHint` when the tool may reach external networks (US-I8). */
+  /** From MCP `openWorldHint` when the tool may reach external networks. */
   mcpOpenWorld?: boolean;
 };
 

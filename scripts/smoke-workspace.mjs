@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** Smoke tests for US-G04 / US-G05 (workspace path containment). */
+/** Smoke tests for workspace path containment). */
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -48,7 +48,7 @@ try {
 
 assert(escapeErr instanceof WorkspacePathError, "traversal outside workspace throws WorkspacePathError", MC);
 if (escapeErr instanceof WorkspacePathError) {
-  assert(escapeErr.message.includes("path escapes workspace"), "error message is explicit for the model (US-G05)", MC);
+  assert(escapeErr.message.includes("path escapes workspace"), "error message is explicit for the model", MC);
   assert(escapeErr.message.includes("../../../.ssh/id_rsa"), "error cites the requested path", MC);
   assert(escapeErr.message.includes("workspace root"), "error cites workspace root", MC);
 }

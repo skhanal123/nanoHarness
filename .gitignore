@@ -10,7 +10,7 @@ node_modules/
 .nano/mcp/mcp.json
 .mcp.json
 
-# Local CLI config (see plan: user-level env path in Phase B)
+# Local CLI config
 .nanoharness
 
 # Eval run artifacts (CI uploads; keep out of git)

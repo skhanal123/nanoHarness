@@ -7,7 +7,7 @@ export const DEFAULT_IGNORES = [".git", "node_modules", ".hg", ".svn"];
 /** Workspace boundary for path-based tools (default: cwd at startup). */
 let workspaceRoot = resolve(process.cwd());
 
-/** Set the workspace root used for path resolution and containment (US-G04). */
+/** Set the workspace root used for path resolution and containment. */
 export function setWorkspaceRoot(p: string): void {
   workspaceRoot = resolve(p);
 }
@@ -16,7 +16,7 @@ export function getWorkspaceRoot(): string {
   return workspaceRoot;
 }
 
-/** Thrown when a resolved path lies outside {@link getWorkspaceRoot} (US-G05). */
+/** Thrown when a resolved path lies outside {@link getWorkspaceRoot}. */
 export class WorkspacePathError extends Error {
   readonly inputPath: string;
   readonly resolvedPath: string;

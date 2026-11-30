@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import type { SandboxProbe } from "./types.ts";
 
-/** Distros that are not usable for developer sandboxed bash (US-G14). */
+/** Distros that are not usable for developer sandboxed bash. */
 const SKIP_DISTRO_NAMES = new Set(["docker-desktop", "docker-desktop-data"]);
 
 export type WslDistro = {

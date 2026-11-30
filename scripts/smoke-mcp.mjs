@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** Smoke tests for US-I2 / US-I3 — workspace + user MCP config (US-I12: smoke-mcp-fixture.mjs). */
+/** Smoke tests — workspace + user MCP config (: smoke-mcp-fixture.mjs). */
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -31,8 +31,7 @@ const fixtureConfig = {
   },
 };
 
-assert.throws(
-  () => parseMcpConfigJson("{", "test"),
+assert.throws(() => parseMcpConfigJson("{", "test"),
   /invalid JSON/,
   "invalid JSON is rejected",
 );
@@ -70,10 +69,9 @@ for (const pid of full.childPids) {
 }
 await full.shutdown();
 for (const pid of full.childPids) {
-  assert.throws(
-    () => process.kill(pid, 0),
+  assert.throws(() => process.kill(pid, 0),
     (e) => e?.code === "ESRCH" || e?.code === "EPERM",
-    "MCP child exits after shutdown (US-I11)",
+    "MCP child exits after shutdown",
   );
 }
 
@@ -190,12 +188,12 @@ assert.equal(
 );
 assert.ok(
   nanoExampleRoot.optionalMcpServers?.fetch?.command,
-  "mcp.json.example documents optional fetch starter (US-L7)",
+  "mcp.json.example documents optional fetch starter",
 );
 assert.equal(
   Object.keys(nanoExampleCfg.mcpServers).length,
   1,
-  "shipped mcpServers enables brave-search only (US-L7)",
+  "shipped mcpServers enables brave-search only",
 );
 
 console.log("smoke-mcp: ok");

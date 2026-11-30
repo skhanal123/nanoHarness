@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** Copy shipped prompt markdown into dist/ for runtime load (Phase J). */
+/** Copy shipped prompt markdown into dist/ for runtime load. */
 import { cpSync, mkdirSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";

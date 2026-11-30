@@ -153,7 +153,7 @@ export function mergeMcpConfigs(
 }
 
 /**
- * Resolve effective MCP config: optional user file merged with workspace config (US-I3).
+ * Resolve effective MCP config: optional user file merged with workspace config.
  * Project servers shadow user servers by name.
  */
 export function resolveMcpConfig(workspaceRoot: string): ResolvedMcpConfig | null {

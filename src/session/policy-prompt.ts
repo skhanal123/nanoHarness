@@ -3,7 +3,7 @@ import type { PolicyRequest } from "../agent/policy.ts";
 import { redactForLogs } from "../config/redact.ts";
 import { createTheme, shouldUseColor } from "../ui/theme.ts";
 
-/** Key args shown before the user approves a prompted tool (US-G07). */
+/** Key args shown before the user approves a prompted tool. */
 export function policyPromptDetail(request: PolicyRequest): string {
   const { toolName, arguments: args } = request;
   if (toolName === "bash") {

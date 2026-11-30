@@ -1,4 +1,4 @@
-/** Session hook for the built-in `ask_user` tool (REPL blocks until answered; US-L5). */
+/** Session hook for the built-in `ask_user` tool (REPL blocks until answered; ). */
 
 export type AskUserOption = {
   id: string;

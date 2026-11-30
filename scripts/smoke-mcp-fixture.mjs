@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * US-I12 — smoke tests for registry + stdio MCP transport using the in-repo fixture server.
+ *  — smoke tests for registry + stdio MCP transport using the in-repo fixture server.
  * No external MCP processes or network services; catches regressions in tools/list, tools/call,
  * and buildToolset composition.
  */

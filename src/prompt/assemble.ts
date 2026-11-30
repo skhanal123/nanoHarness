@@ -9,7 +9,7 @@ import type { SkillCatalog } from "../skills/catalog.ts";
 import { formatSkillCatalogPromptSection } from "../skills/prompt-catalog.ts";
 import type { ToolProfile } from "../tools/profiles.ts";
 
-/** Shipped prompt stack identifier (US-J3 exposes via CLI later). */
+/** Shipped prompt stack identifier; exposed via CLI later. */
 export const PROMPT_VERSION = "nhr-prompt/1.1.0";
 
 export const DEFAULT_ROLE_ID = "default";
@@ -34,7 +34,7 @@ export type AssemblePromptOpts = {
   noBash: boolean;
   noMcp: boolean;
   mcpServerNames: string[];
-  /** When set and enabled, L1.5 metadata catalog is inserted after the manifest (US-K3). */
+  /** When set and enabled, L1.5 metadata catalog is inserted after the manifest. */
   skills?: { catalog: SkillCatalog; enabled: boolean };
 };
 
@@ -46,7 +46,7 @@ function readShippedPrompt(relativePath: string): string {
 
 let kernelCache: string | undefined;
 
-/** Shipped role cards keyed by id (extend for orchestrator / US-J5). */
+/** Shipped role cards keyed by id (extend for orchestrator roles). */
 export const SHIPPED_ROLE_IDS = ["default"] as const;
 export type ShippedRoleId = (typeof SHIPPED_ROLE_IDS)[number];
 
@@ -135,7 +135,7 @@ function formatProjectGuideSection(body: string): string {
   ].join("\n");
 }
 
-/** Compose kernel → manifest → optional L1.5 catalog → role card → optional GUIDE.md (US-J1, US-J2, US-J4, US-K3). */
+/** Compose kernel → manifest → optional L1.5 catalog → role card → optional GUIDE.md. */
 export function assemblePrompt(opts: AssemblePromptOpts): PromptBundle {
   const roleId = DEFAULT_ROLE_ID;
   const parts = [kernelText(), formatManifestSection(opts)];

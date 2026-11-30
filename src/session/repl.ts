@@ -25,7 +25,7 @@ export type ReplOptions = {
   model: string;
   tools: Tool[];
   toolsByQualifiedName?: ReadonlyMap<string, Tool>;
-  /** Optional workspace guide from `GUIDE.md` (US-H8), applied each turn. */
+  /** Optional workspace guide from `GUIDE.md`, applied each turn. */
   system?: string;
   onEvent: AgentRenderer["onEvent"];
   renderer: AgentRenderer;
@@ -36,9 +36,9 @@ export type ReplOptions = {
   sessionStore?: SessionStore;
   /** Initial transcript and active session id when persistence is enabled. */
   session?: { sessionId: string; messages: Message[] };
-  /** Tear down MCP stdio children when the REPL loop ends (US-I11). */
+  /** Tear down MCP stdio children when the REPL loop ends. */
   onShutdown?: () => void | Promise<void>;
-  /** Merged skill catalog for `/skills` and `/<name>` (US-K2). */
+  /** Merged skill catalog for `/skills` and `/<name>`. */
   skillCatalog?: SkillCatalog;
   toolProfile?: ToolProfile;
   skillsEnabled?: boolean;
@@ -48,7 +48,7 @@ function shortSessionId(id: string): string {
   return id.slice(0, 8);
 }
 
-/** Dim session context line (US-H14): title plus short id, once per context change. */
+/** Dim session context line: title plus short id, once per context change. */
 function printActiveSessionChrome(
   store: SessionStore,
   sessionId: string,
@@ -106,7 +106,7 @@ export async function runRepl(opts: ReplOptions): Promise<void> {
   const messages: Message[] = opts.session?.messages
     ? [...opts.session.messages]
     : [];
-  /** After /clear, next save replaces DB rows instead of appending (US-H10). */
+  /** After /clear, next save replaces DB rows instead of appending. */
   let replaceOnNextPersist = false;
   let titled = messages.some((m) => m.role === "user");
 

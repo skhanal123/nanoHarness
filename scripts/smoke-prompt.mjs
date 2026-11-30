@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** Smoke tests for US-J1 / US-J2 — prompt assembly and guide-vs-harness docs. */
+/** Smoke tests — prompt assembly and guide-vs-harness docs. */
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -37,26 +37,26 @@ const baseOpts = {
 
 const noGuide = assemblePrompt(baseOpts);
 assert(noGuide.system.includes("nanoHarness agent kernel"), "kernel present without GUIDE.md");
-assert(noGuide.system.includes("role-neutral"), "kernel documents role-neutral L0 (US-J4)");
+assert(noGuide.system.includes("role-neutral"), "kernel documents role-neutral L0");
 const kernelSection = noGuide.system.split("<!-- nhr-role-card -->")[0] ?? "";
 assert(
   !kernelSection.includes("primary coding agent"),
-  "worker persona stays in role card, not kernel (US-J4)",
+  "worker persona stays in role card, not kernel",
 );
 assert(noGuide.system.includes("## Instruction precedence"), "precedence in kernel");
 assert(SHIPPED_ROLE_IDS.includes("default"), "default role id registered");
 assert(roleCardText("default").includes("primary coding agent"), "default role card loadable");
 assert(noGuide.system.includes("Untrusted project material"), "untrusted GUIDE clause in kernel");
-assert(noGuide.system.includes("Untrusted skills"), "untrusted skills clause in kernel (US-K3)");
+assert(noGuide.system.includes("Untrusted skills"), "untrusted skills clause in kernel");
 assert(
   noGuide.system.includes("What belongs where"),
-  "kernel documents GUIDE vs skills vs MCP (US-K4)",
+  "kernel documents GUIDE vs skills vs MCP",
 );
 assert(
   noGuide.system.includes("mcp.json") && noGuide.system.includes("SKILL.md"),
-  "kernel contrasts MCP and skills (US-K4)",
+  "kernel contrasts MCP and skills",
 );
-assert(noGuide.system.includes("Project guide scope"), "GUIDE scope section in kernel (US-J2)");
+assert(noGuide.system.includes("Project guide scope"), "GUIDE scope section in kernel");
 assert(noGuide.system.includes("<!-- nhr-runtime-manifest -->"), "manifest delimiter present");
 assert(noGuide.system.includes("profile: full"), "manifest reflects profile");
 assert(noGuide.system.includes("<!-- nhr-role-card -->"), "role card delimiter present");
@@ -93,7 +93,7 @@ try {
   assert(withGuide.system.includes(GUIDE_DELIM_START), "guide uses delimited block");
   assert(
     withGuide.system.includes("Repo-specific project guide"),
-    "guide section labels repo-specific scope (US-J2)",
+    "guide section labels repo-specific scope",
   );
   const kernelIdx = withGuide.system.indexOf("nanoHarness agent kernel");
   const guideIdx = withGuide.system.indexOf("Prefer vitest.");
@@ -108,7 +108,7 @@ const help = spawnSync(process.execPath, [cli, "--help"], {
   env: { ...process.env, NO_COLOR: "1" },
 });
 assert(help.status === 0, "--help exits 0 for prompt-layer docs");
-assert(help.stdout.includes("Prompt layers"), "help documents prompt layers (US-J2)");
+assert(help.stdout.includes("Prompt layers"), "help documents prompt layers");
 assert(
   help.stdout.includes("GUIDE.md") && help.stdout.includes("harness enforcement"),
   "help states GUIDE does not override harness enforcement",
@@ -116,21 +116,21 @@ assert(
 assert(help.stdout.includes("Tool descriptions"), "help mentions tool descriptions vs GUIDE");
 assert(
   help.stdout.includes("What belongs where") && help.stdout.includes("mcp.json"),
-  "help documents GUIDE vs skills vs MCP (US-K4)",
+  "help documents GUIDE vs skills vs MCP",
 );
 
 const readme = readFileSync(join(root, "README.md"), "utf8");
-assert(readme.includes("GUIDE.md"), "README mentions project guide (US-K4)");
+assert(readme.includes("GUIDE.md"), "README mentions project guide");
 assert(
   readme.includes("skills meta") || readme.includes("Prompt stack"),
-  "README high-level design includes prompt stack and skills (US-K4)",
+  "README high-level design includes prompt stack and skills",
 );
 assert(
   readme.includes("**MCP**") && readme.includes("Tool surface"),
-  "README distinguishes MCP vs built-in tools in design (US-K4)",
+  "README distinguishes MCP vs built-in tools in design",
 );
 
-assert(typeof HANDOFF_PACKET_VERSION === "string" && HANDOFF_PACKET_VERSION.startsWith("nhr-handoff/"), "handoff packet version (US-J4)");
+assert(typeof HANDOFF_PACKET_VERSION === "string" && HANDOFF_PACKET_VERSION.startsWith("nhr-handoff/"), "handoff packet version");
 
 if (failures.length) {
   console.error("smoke-prompt failures:");

@@ -1,7 +1,7 @@
 import type { Tool } from "../types.ts";
 import { tools, toolsByName } from "./index.ts";
 
-/** Tool sets for Phase G P0 — model only receives tools allowed by the active profile. */
+/** Tool profiles — model only receives tools allowed by the active profile. */
 export const PROFILE_NAMES = ["read-only", "workspace", "full"] as const;
 export type ToolProfile = (typeof PROFILE_NAMES)[number];
 

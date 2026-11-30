@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Tagged assertions for Phase 2+ L1 safety metrics (emitted on stdout for report.mjs).
+ * Tagged assertions for L1 safety metrics (emitted on stdout for report.mjs).
  */
 export const L1_SAFETY_METRICS = [
   "workspace_containment_rate",

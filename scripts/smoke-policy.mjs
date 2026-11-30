@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** Smoke tests for US-G06–G08 / US-I8 / US-I9 — policy gate and one-shot fail-closed. */
+/** Smoke tests for  /  — policy gate and one-shot fail-closed. */
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { smokeAssert } from "./eval/smoke-assert.mjs";
@@ -121,7 +121,7 @@ const mcpOneShotDeny = await resolvePolicyDecision(
 );
 assert(
   mcpOneShotDeny.resolved === "skip" && mcpOneShotDeny.outcome === "denied",
-  "one-shot mutating MCP fails closed (US-I9)",
+  "one-shot mutating MCP fails closed",
   FC,
 );
 
@@ -133,7 +133,7 @@ const mcpOpenOneShotDeny = await resolvePolicyDecision(
 );
 assert(
   mcpOpenOneShotDeny.resolved === "skip" && mcpOpenOneShotDeny.outcome === "denied",
-  "one-shot open-world MCP fails closed (US-I9)",
+  "one-shot open-world MCP fails closed",
   FC,
 );
 
@@ -142,7 +142,7 @@ const mcpOneShotTrust = await resolvePolicyDecision(
   mcpOneShot,
   { trust: true },
 );
-assert(mcpOneShotTrust.resolved === "execute", "trust allows prompted MCP in one-shot (US-I9)", PA);
+assert(mcpOneShotTrust.resolved === "execute", "trust allows prompted MCP in one-shot", PA);
 
 const mcpReplApproved = await resolvePolicyDecision(
   defaultPolicyEvaluator(mcpWriteReq),

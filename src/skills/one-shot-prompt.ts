@@ -18,7 +18,7 @@ export type ResolveOneShotUserPromptOpts = {
 };
 
 /**
- * Build the user message for one-shot mode: plain prompt, `-p "/skill …"`, or `--invoke` (US-K5).
+ * Build the user message for one-shot mode: plain prompt, `-p "/skill …"`, or `--invoke`.
  */
 export function resolveOneShotUserPrompt(
   opts: ResolveOneShotUserPromptOpts,

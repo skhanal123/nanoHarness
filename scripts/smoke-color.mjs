@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Smoke tests for US-F4: NO_COLOR, --no-color, and plain theme output.
+ * Smoke tests for : NO_COLOR, --no-color, and plain theme output.
  */
 import { spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";

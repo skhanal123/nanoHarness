@@ -20,4 +20,4 @@ mock/edit-disk.
 
 ## added because
 
-Phase 5 single_edit class.
+single_edit class.

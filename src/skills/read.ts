@@ -14,7 +14,7 @@ export class SkillPathError extends Error {
   }
 }
 
-/** Resolve a relative path under a skill folder jail (US-K3). */
+/** Resolve a relative path under a skill folder jail. */
 export function resolveUnderSkillRoot(rootDir: string, relPath: string): string {
   const raw = typeof relPath === "string" ? relPath.trim() : "";
   if (!raw) throw new SkillPathError("path is required");
@@ -33,7 +33,7 @@ export function resolveUnderSkillRoot(rootDir: string, relPath: string): string 
 export type SkillReadResult = { ok: true; content: string } | { ok: false; error: string };
 
 /**
- * Read a file under a skill directory with profile and explicit-only gates (US-K3).
+ * Read a file under a skill directory with profile and explicit-only gates.
  */
 export async function executeSkillRead(args: Record<string, unknown>): Promise<SkillReadResult> {
   const runtime = getSkillRuntime();

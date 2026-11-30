@@ -8,7 +8,7 @@ function isMcpRequest(request: PolicyRequest): boolean {
 }
 
 /**
- * Default MCP extension policy (US-I8 / US-I9): mutating and open-network tools prompt in REPL;
+ * Default MCP extension policy: mutating and open-network tools prompt in REPL;
  * read/search kinds allow. One-shot resolution is handled in {@link resolvePolicyDecision}.
  */
 export function evaluateMcpToolPolicy(

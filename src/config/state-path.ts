@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-/** Directory for `state.db` (Phase H — same family as optional user env file). */
+/** Directory for `state.db` (same family as optional user env file). */
 export function userStateDir(): string {
   if (process.platform === "win32") {
     const base = process.env.USERPROFILE ?? homedir();
@@ -17,7 +17,7 @@ export function stateDbPath(): string {
   return join(dir, "state.db");
 }
 
-/** Shown in help / docs (US-H11). */
+/** Shown in help / docs. */
 export function stateDbPathHint(): string {
   return process.platform === "win32"
     ? "%USERPROFILE%\\.nanoharness\\state.db"

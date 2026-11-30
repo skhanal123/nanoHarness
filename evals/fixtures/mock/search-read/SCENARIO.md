@@ -20,4 +20,4 @@ regression/list-search (deferred); read-answer (single read only).
 
 ## added because
 
-Phase 4 mock provider — multi-turn job plumbing.
+mock provider — multi-turn job plumbing.

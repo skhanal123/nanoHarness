@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** Smoke tests for US-H8 / US-H9 — workspace GUIDE.md load (L2 body for assembler). */
+/** Smoke tests — workspace GUIDE.md load (L2 body for assembler). */
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

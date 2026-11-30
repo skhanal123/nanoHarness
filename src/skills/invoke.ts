@@ -7,7 +7,7 @@ import { skillByName } from "./catalog.ts";
 import { splitSkillMarkdown } from "./frontmatter.ts";
 import { SKILL_FILE_NAME } from "./paths.ts";
 
-/** Harness REPL slashes — not resolved as skills (US-K4). */
+/** Harness REPL slashes — not resolved as skills. */
 export const HARNESS_SLASH_COMMANDS = new Set([
   "help",
   "clear",
@@ -85,7 +85,7 @@ export type ResolveSkillInvokeOpts = {
 };
 
 /**
- * Resolve a skill name + args to the user message sent to `runAgent` (US-K2/K4).
+ * Resolve a skill name + args to the user message sent to `runAgent` (K4).
  */
 export function resolveSkillInvoke(opts: ResolveSkillInvokeOpts): SkillInvokeResult {
   if (opts.skillsEnabled === false) {

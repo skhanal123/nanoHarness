@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** Smoke tests for US-I5 — qualified MCP names in registry and provider transcript. */
+/** Smoke tests — qualified MCP names in registry and provider transcript. */
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";

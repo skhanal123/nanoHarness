@@ -8,7 +8,7 @@ export type SkillRuntimeConfig = {
 };
 
 let config: SkillRuntimeConfig | undefined;
-/** Skills the user explicitly invoked this REPL turn or one-shot run (US-K3). */
+/** Skills the user explicitly invoked this REPL turn or one-shot run. */
 let userInvokedSkills = new Set<string>();
 
 export function setSkillRuntime(next: SkillRuntimeConfig): void {

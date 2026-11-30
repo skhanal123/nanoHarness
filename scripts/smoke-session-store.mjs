@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** Smoke tests for US-H1/H2/H5/H12/H13/H15 — session cap, list/resume, titles, lazy create. */
+/** Smoke tests for H2/H5/H12/H13/H15 — session cap, list/resume, titles, lazy create. */
 import { mkdtempSync, rmSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";

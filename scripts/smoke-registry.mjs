@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** Smoke tests for US-I1 — central tool registry (buildToolset). */
+/** Smoke tests — central tool registry (buildToolset). */
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 

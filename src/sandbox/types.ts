@@ -1,4 +1,4 @@
-/** CLI / runtime sandbox selection (US-G12; WSL transport is US-G14). */
+/** CLI / runtime sandbox selection (; WSL transport is ). */
 export type SandboxMode = "auto" | "none" | "wsl";
 
 export type SandboxBackend = "bwrap" | "landlock";

@@ -20,4 +20,4 @@ regression/list-search (tool-only, deferred); smoke-workspace (containment only)
 
 ## added because
 
-Phase 4 mock provider — navigation plumbing.
+mock provider — navigation plumbing.

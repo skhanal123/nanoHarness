@@ -272,6 +272,13 @@ Run nhr --help for options.`);
   process.exit(1);
 }
 
+const profileArg = values.profile ?? DEFAULT_TOOL_PROFILE;
+if (!isToolProfile(profileArg)) {
+  console.error(`nhr: unknown --profile "${profileArg}". Choose one of: ${PROFILE_NAMES.join(", ")}.
+Run nhr --help for details.`);
+  process.exit(1);
+}
+
 let provider: Provider;
 try {
   provider = getProvider(values.provider);
@@ -282,13 +289,6 @@ Run nhr --help for valid --provider values.`);
 }
 
 const model = values.model ?? provider.defaultModel;
-
-const profileArg = values.profile ?? DEFAULT_TOOL_PROFILE;
-if (!isToolProfile(profileArg)) {
-  console.error(`nhr: unknown --profile "${profileArg}". Choose one of: ${PROFILE_NAMES.join(", ")}.
-Run nhr --help for details.`);
-  process.exit(1);
-}
 let mcpSession;
 try {
   mcpSession = await openMcpSession({

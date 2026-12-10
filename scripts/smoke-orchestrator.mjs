@@ -98,10 +98,25 @@ const reviewerWorker = buildToolset({
 });
 assert(!reviewerWorker.tools.some((t) => t.name === "write"), "reviewer worker has no write tools");
 
-for (const id of ["default", "orchestrator", "reviewer"]) {
-  assert(SHIPPED_ROLE_IDS.includes(id), `shipped role ${id}`);
+for (const id of SHIPPED_ROLE_IDS) {
   assert(roleCardText(id).length > 20, `role card loads for ${id}`);
 }
+
+assert(orch.system.includes("worker_role_ids:"), "orchestrator manifest lists worker roles");
+assert(orch.system.includes('"explorer"'), "manifest includes explorer worker role");
+
+const documenterWorker = buildToolset({
+  profile: effectiveProfileForRole("full", "documenter"),
+  agentMode: "worker",
+});
+assert(!documenterWorker.tools.some((t) => t.name === "bash"), "documenter worker has no bash");
+assert(documenterWorker.tools.some((t) => t.name === "write"), "documenter worker may write");
+
+const explorerWorker = buildToolset({
+  profile: effectiveProfileForRole("workspace", "explorer"),
+  agentMode: "worker",
+});
+assert(!explorerWorker.tools.some((t) => t.name === "write"), "explorer worker is read-only");
 
 const parsed = parseHandoffResultPacket({
   task_id: "x",

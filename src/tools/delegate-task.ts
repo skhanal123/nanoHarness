@@ -1,5 +1,5 @@
 import type { ToolDefinition } from "../types.ts";
-import { DEFAULT_ROLE_ID, isShippedRoleId } from "../orchestrator/roles.ts";
+import { DEFAULT_ROLE_ID, isShippedRoleId, roleSpec, workerRoleIds } from "../prompt/roles.ts";
 import {
   buildDelegationPacket,
   getOrchestratorParentContext,
@@ -64,10 +64,13 @@ export function parseDelegateTaskArgs(
   };
 }
 
+const WORKER_ROLE_HINT = workerRoleIds()
+  .map((id) => `${id} (${roleSpec(id).profileCeiling} ceiling)`)
+  .join("; ");
+
 export const delegateTaskTool: ToolDefinition = {
   name: "delegate_task",
-  description:
-    "Spawn a worker agent with a fresh context (handoff delegation packet). Returns a structured HandoffResultPacket — not the worker tool transcript. Sync: blocks until the worker finishes.",
+  description: `Spawn a worker agent with a fresh context (handoff delegation packet). Returns a structured HandoffResultPacket — not the worker tool transcript. Sync: blocks until the worker finishes. Worker roles: ${WORKER_ROLE_HINT}.`,
   parameters: {
     type: "object",
     properties: {
@@ -87,8 +90,9 @@ export const delegateTaskTool: ToolDefinition = {
       },
       role_id: {
         type: "string",
+        enum: [...workerRoleIds()],
         description:
-          'Worker role card id: "default" (coding worker), "reviewer" (read-only). Orchestrator role cannot be delegated.',
+          "Worker role card id (orchestrator/coordinator roles cannot be delegated).",
       },
     },
     required: ["goal"],
@@ -96,8 +100,8 @@ export const delegateTaskTool: ToolDefinition = {
   async execute(args: Record<string, unknown>): Promise<string> {
     const parsed = parseDelegateTaskArgs(args);
     if (!parsed.ok) throw new Error(parsed.error);
-    if (parsed.role_id === "orchestrator") {
-      throw new Error('role_id "orchestrator" cannot be used for worker delegation');
+    if (roleSpec(parsed.role_id).canDelegate) {
+      throw new Error(`role_id ${JSON.stringify(parsed.role_id)} cannot be used for worker delegation`);
     }
     const parent = getOrchestratorParentContext();
     const delegation = buildDelegationPacket({

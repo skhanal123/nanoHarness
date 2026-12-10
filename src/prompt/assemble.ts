@@ -13,13 +13,14 @@ import {
   DEFAULT_ROLE_ID,
   roleSpec,
   SHIPPED_ROLE_IDS,
+  workerRoleIds,
   type ShippedRoleId,
 } from "./roles.ts";
 
 export { DEFAULT_ROLE_ID, SHIPPED_ROLE_IDS, type ShippedRoleId };
 
 /** Shipped prompt stack identifier; exposed via CLI later. */
-export const PROMPT_VERSION = "nhr-prompt/1.2.0";
+export const PROMPT_VERSION = "nhr-prompt/1.2.1";
 
 const MANIFEST_START = "<!-- nhr-runtime-manifest -->";
 const ROLE_START = "<!-- nhr-role-card -->";
@@ -62,6 +63,9 @@ const ROLE_RELATIVE_PATH: Record<ShippedRoleId, string> = {
   default: join("roles", "default.md"),
   orchestrator: join("roles", "orchestrator.md"),
   reviewer: join("roles", "reviewer.md"),
+  explorer: join("roles", "explorer.md"),
+  documenter: join("roles", "documenter.md"),
+  tester: join("roles", "tester.md"),
 };
 
 const roleCardCache = new Map<string, string>();
@@ -126,6 +130,9 @@ function formatManifestLines(opts: AssemblePromptOpts): string[] {
     }
   } else if (agentMode === "orchestrator") {
     lines.push("delegate_task: available (sync handoff to worker agents)");
+    lines.push(
+      `worker_role_ids: ${workerRoleIds().map((id) => JSON.stringify(id)).join(", ")}`,
+    );
   } else {
     lines.push("delegate_task: not exposed (agent_mode single)");
   }

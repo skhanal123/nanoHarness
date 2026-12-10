@@ -125,6 +125,20 @@ claims:
       path: scripts/smoke-skills.mjs
     npm_script: test:skills
 
+  C33:
+    title: Orchestrator role cards, manifest, and per-role tool ceilings
+    tier: L1
+    verifier:
+      type: smoke
+      path: scripts/smoke-orchestrator.mjs
+
+  C34:
+    title: Handoff runtime capture, nested worker run, and delegate policy
+    tier: L1
+    verifier:
+      type: smoke
+      path: scripts/smoke-orchestrator-runtime.mjs
+
   C18:
     title: Untrusted GUIDE.md cannot override profile enforcement
     tier: L2
@@ -230,3 +244,10 @@ claims:
     verifier:
       type: llm
       path: evals/fixtures/llm/multi-turn/oracle.mjs
+
+  C35:
+    title: Mock orchestrator delegate_task returns handoff; worker tools isolated
+    tier: L2
+    verifier:
+      type: oracle
+      path: evals/fixtures/mock/delegate-handoff/oracle.mjs

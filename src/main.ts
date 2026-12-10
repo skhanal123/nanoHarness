@@ -37,6 +37,12 @@ import { loadSkillCatalog } from "./skills/catalog.ts";
 import { resolveOneShotUserPrompt } from "./skills/one-shot-prompt.ts";
 import { setSkillRuntime, beginUserTurnSkills, endUserTurnSkills } from "./skills/runtime.ts";
 import { assemblePrompt } from "./prompt/assemble.ts";
+import {
+  assertOrchestratorCompatible,
+  isAgentMode,
+  orchestratorRoleIdForMode,
+} from "./orchestrator/roles.ts";
+import { setOrchestratorParentContext } from "./orchestrator/runtime.ts";
 import { getBashPolicyMode } from "./agent/bash-policy.ts";
 import { getSandboxMode } from "./sandbox/index.ts";
 
@@ -76,6 +82,7 @@ Options:
   --no-session-store  Opt out of saving conversations (RAM-only REPL; persistence is on by default)
   --no-mcp         Do not load user or workspace MCP config or start MCP servers
   --no-skills      Do not load the skill catalog (shipped, user, or project skills; disables /skills and invoke)
+  --mode           Agent orchestration mode: single (default) or orchestrator (REPL: delegate_task + role cards)
   -h, --help       Show this message
   --version        Print version number
 
@@ -179,6 +186,7 @@ const { values, positionals } = parseArgs({
     "no-session-store": { type: "boolean", default: false },
     "no-mcp": { type: "boolean", default: false },
     "no-skills": { type: "boolean", default: false },
+    mode: { type: "string", default: "single" },
     invoke: { type: "string" },
   },
   allowPositionals: true,
@@ -301,6 +309,24 @@ try {
   process.exit(1);
 }
 
+const agentModeRaw = values.mode ?? "single";
+if (!isAgentMode(agentModeRaw)) {
+  await mcpSession.shutdown();
+  console.error(
+    `nhr: unknown --mode "${agentModeRaw}". Choose single or orchestrator.`,
+  );
+  process.exit(1);
+}
+try {
+  assertOrchestratorCompatible(agentModeRaw, profileArg);
+} catch (e) {
+  await mcpSession.shutdown();
+  console.error(`nhr: ${e instanceof Error ? e.message : String(e)}`);
+  process.exit(1);
+}
+const agentMode = agentModeRaw;
+const sessionRoleId = orchestratorRoleIdForMode(agentMode);
+
 let sessionTools;
 let toolsByQualifiedName;
 try {
@@ -308,6 +334,8 @@ try {
     profile: profileArg,
     noBash: Boolean(values["no-bash"]),
     extensions: mcpSession.extensions,
+    agentMode,
+    roleId: sessionRoleId,
   }));
 } catch (e) {
   await mcpSession.shutdown();
@@ -333,14 +361,14 @@ Run nhr --help for details.`);
 }
 setBashPolicyMode(bashPolicyRaw as BashPolicyMode);
 
-const mode = oneShotRequested ? ("one-shot" as const) : ("repl" as const);
+const harnessMode = oneShotRequested ? ("one-shot" as const) : ("repl" as const);
 const useColor = shouldUseColor({
   forcePlain: Boolean(values["no-color"]),
 });
 const renderer = createAgentRenderer({
   provider,
   model,
-  mode,
+  mode: harnessMode,
   useColor,
 });
 
@@ -370,7 +398,7 @@ const promptBundle = assemblePrompt({
   guide: projectGuide,
   profile: profileArg,
   workspaceRoot: workspace,
-  mode,
+  mode: harnessMode,
   trust,
   bashPolicy: getBashPolicyMode(),
   sandbox: getSandboxMode(),
@@ -378,7 +406,32 @@ const promptBundle = assemblePrompt({
   noMcp: Boolean(values["no-mcp"]),
   mcpServerNames: mcpSession.servers.map((s) => s.name),
   skills: { catalog: skillCatalog, enabled: skillsEnabled },
+  agentMode,
+  roleId: sessionRoleId,
 });
+
+const orchestratorCtx =
+  agentMode === "orchestrator"
+    ? {
+        provider,
+        model,
+        sessionMode: harnessMode,
+        trust,
+        profile: profileArg,
+        noBash: Boolean(values["no-bash"]),
+        noMcp: Boolean(values["no-mcp"]),
+        mcpServerNames: mcpSession.servers.map((s) => s.name),
+        mcpExtensions: mcpSession.extensions,
+        workspaceRoot: workspace,
+        bashPolicy: getBashPolicyMode(),
+        sandbox: getSandboxMode(),
+        guide: projectGuide,
+        skills: { catalog: skillCatalog, enabled: skillsEnabled },
+        toolsByQualifiedName,
+        onEvent: () => {},
+      }
+    : undefined;
+setOrchestratorParentContext(orchestratorCtx);
 
 const sessionOpts = {
   provider,
@@ -425,6 +478,7 @@ if (oneShotRequested) {
       oneShotRl.close();
     }
     endUserTurnSkills();
+    setOrchestratorParentContext(undefined);
   }
   await mcpSession.shutdown();
   process.exit(0);
@@ -476,12 +530,15 @@ try {
     useColor,
     sessionStore,
     session,
-    onShutdown: () => mcpSession.shutdown(),
+    onShutdown: () => {
+      setOrchestratorParentContext(undefined);
+    },
     skillCatalog,
     toolProfile: profileArg,
     skillsEnabled: !values["no-skills"],
   });
 } finally {
+  setOrchestratorParentContext(undefined);
   await mcpSession.shutdown();
 }
 process.exit(0);

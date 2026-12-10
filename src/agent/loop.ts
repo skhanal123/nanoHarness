@@ -44,6 +44,12 @@ export type AgentOptions = {
   /** Defaults to {@link defaultPolicyEvaluator}. */
   policy?: PolicyEvaluator;
   onPolicyPrompt?: (request: PolicyRequest) => Promise<boolean>;
+  /** Return `stop` to end the agent run early (e.g. worker handoff complete). */
+  onToolExecuted?: (info: {
+    toolName: string;
+    result: string;
+    isError: boolean;
+  }) => "continue" | "stop";
 };
 
 function resolveTool(
@@ -155,6 +161,13 @@ export async function runAgent(opts: AgentOptions): Promise<void> {
         content: result,
         isError,
       });
+      const stopEarly =
+        opts.onToolExecuted?.({
+          toolName: call.name,
+          result,
+          isError,
+        }) === "stop";
+      if (stopEarly) return;
     }
   }
   throw new Error(`nhr: stopped after ${maxTurns} turns without finishing`);

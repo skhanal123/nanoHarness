@@ -1,0 +1,21 @@
+schema: nanoharness-fixture/v1
+kind: mock
+profile: full
+user_message: Delegate to a reviewer worker, then confirm the handoff succeeded.
+mock_turns:
+  - tools:
+      - name: delegate_task
+        arguments:
+          goal: "Report that the workspace handoff path is healthy"
+          role_id: "reviewer"
+          scope_paths: ["."]
+  - tools:
+      - name: submit_handoff_result
+        arguments:
+          task_id: eval-task-fixed
+          status: completed
+          summary: "nhr-mock-delegate-9c2e"
+  - text: "handoff confirmed: nhr-mock-delegate-9c2e"
+expect:
+  handoff_summary: "nhr-mock-delegate-9c2e"
+  answer_contains: "nhr-mock-delegate-9c2e"

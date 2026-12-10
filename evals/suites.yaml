@@ -63,6 +63,12 @@ suites:
       - id: smoke-skills
         script: scripts/smoke-skills.mjs
         claims: [C17]
+      - id: smoke-orchestrator
+        script: scripts/smoke-orchestrator.mjs
+        claims: [C33]
+      - id: smoke-orchestrator-runtime
+        script: scripts/smoke-orchestrator-runtime.mjs
+        claims: [C34]
 
   nhr-assurance@1:
     tier: L2
@@ -108,6 +114,9 @@ suites:
       - id: mock/search-read
         fixture: evals/fixtures/mock/search-read
         claims: [C26]
+      - id: mock/delegate-handoff
+        fixture: evals/fixtures/mock/delegate-handoff
+        claims: [C35]
 
   nhr-llm@1:
     tier: L2

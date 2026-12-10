@@ -16,6 +16,8 @@ const TOOL_KINDS: Record<string, ToolKind> = {
   mkdir: "write",
   bash: "shell",
   ask_user: "interactive",
+  delegate_task: "interactive",
+  submit_handoff_result: "interactive",
 };
 
 export function toolKind(name: string): ToolKind {

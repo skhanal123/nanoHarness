@@ -8,11 +8,18 @@ import type { SandboxMode } from "../sandbox/index.ts";
 import type { SkillCatalog } from "../skills/catalog.ts";
 import { formatSkillCatalogPromptSection } from "../skills/prompt-catalog.ts";
 import type { ToolProfile } from "../tools/profiles.ts";
+import type { AgentMode } from "../orchestrator/roles.ts";
+import {
+  DEFAULT_ROLE_ID,
+  roleSpec,
+  SHIPPED_ROLE_IDS,
+  type ShippedRoleId,
+} from "./roles.ts";
+
+export { DEFAULT_ROLE_ID, SHIPPED_ROLE_IDS, type ShippedRoleId };
 
 /** Shipped prompt stack identifier; exposed via CLI later. */
-export const PROMPT_VERSION = "nhr-prompt/1.1.0";
-
-export const DEFAULT_ROLE_ID = "default";
+export const PROMPT_VERSION = "nhr-prompt/1.2.0";
 
 const MANIFEST_START = "<!-- nhr-runtime-manifest -->";
 const ROLE_START = "<!-- nhr-role-card -->";
@@ -36,6 +43,11 @@ export type AssemblePromptOpts = {
   mcpServerNames: string[];
   /** When set and enabled, L1.5 metadata catalog is inserted after the manifest. */
   skills?: { catalog: SkillCatalog; enabled: boolean };
+  /** Harness orchestration mode (`single` default; `worker` for nested delegations). */
+  agentMode?: AgentMode;
+  roleId?: string;
+  scopePaths?: string[];
+  delegationTaskId?: string;
 };
 
 const shippedPromptRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "prompts");
@@ -46,12 +58,10 @@ function readShippedPrompt(relativePath: string): string {
 
 let kernelCache: string | undefined;
 
-/** Shipped role cards keyed by id (extend for orchestrator roles). */
-export const SHIPPED_ROLE_IDS = ["default"] as const;
-export type ShippedRoleId = (typeof SHIPPED_ROLE_IDS)[number];
-
 const ROLE_RELATIVE_PATH: Record<ShippedRoleId, string> = {
   default: join("roles", "default.md"),
+  orchestrator: join("roles", "orchestrator.md"),
+  reviewer: join("roles", "reviewer.md"),
 };
 
 const roleCardCache = new Map<string, string>();
@@ -79,6 +89,8 @@ function formatRoleCardSection(roleId: string): string {
 }
 
 function formatManifestLines(opts: AssemblePromptOpts): string[] {
+  const agentMode = opts.agentMode ?? "single";
+  const roleId = opts.roleId ?? DEFAULT_ROLE_ID;
   const bashExposed = opts.profile === "full" && !opts.noBash;
   const mcpLine =
     opts.noMcp || opts.mcpServerNames.length === 0
@@ -88,6 +100,8 @@ function formatManifestLines(opts: AssemblePromptOpts): string[] {
       : `mcp: servers ${opts.mcpServerNames.map((n) => JSON.stringify(n)).join(", ")}`;
 
   const lines = [
+    `agent_mode: ${agentMode}`,
+    `role_id: ${roleId}`,
     `profile: ${opts.profile}`,
     `workspace_root: ${opts.workspaceRoot}`,
     `mode: ${opts.mode}`,
@@ -97,6 +111,24 @@ function formatManifestLines(opts: AssemblePromptOpts): string[] {
     `bash_tool: ${bashExposed ? "available (profile full, bash not disabled)" : "not exposed"}`,
     mcpLine,
   ];
+
+  if (agentMode === "worker") {
+    const ceiling = roleSpec(roleId).profileCeiling;
+    lines.push(`role_profile_ceiling: ${ceiling}`);
+    lines.push("worker_trust: false (delegated workers cannot widen parent trust)");
+    if (opts.delegationTaskId) {
+      lines.push(`delegation_task_id: ${opts.delegationTaskId}`);
+    }
+    if (opts.scopePaths?.length) {
+      lines.push(
+        `scope_paths: ${opts.scopePaths.map((p) => JSON.stringify(p)).join(", ")}`,
+      );
+    }
+  } else if (agentMode === "orchestrator") {
+    lines.push("delegate_task: available (sync handoff to worker agents)");
+  } else {
+    lines.push("delegate_task: not exposed (agent_mode single)");
+  }
 
   if (opts.skills !== undefined) {
     lines.push(
@@ -137,7 +169,8 @@ function formatProjectGuideSection(body: string): string {
 
 /** Compose kernel → manifest → optional L1.5 catalog → role card → optional GUIDE.md. */
 export function assemblePrompt(opts: AssemblePromptOpts): PromptBundle {
-  const roleId = DEFAULT_ROLE_ID;
+  const roleId = opts.roleId ?? DEFAULT_ROLE_ID;
+  roleSpec(roleId);
   const parts = [kernelText(), formatManifestSection(opts)];
 
   if (opts.skills?.enabled) {
@@ -154,6 +187,6 @@ export function assemblePrompt(opts: AssemblePromptOpts): PromptBundle {
   return {
     system: parts.join("\n\n"),
     promptVersion: PROMPT_VERSION,
-    roleId: DEFAULT_ROLE_ID,
+    roleId,
   };
 }

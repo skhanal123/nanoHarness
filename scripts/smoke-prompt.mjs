@@ -59,6 +59,8 @@ assert(
 assert(noGuide.system.includes("Project guide scope"), "GUIDE scope section in kernel");
 assert(noGuide.system.includes("<!-- nhr-runtime-manifest -->"), "manifest delimiter present");
 assert(noGuide.system.includes("profile: full"), "manifest reflects profile");
+assert(noGuide.system.includes("agent_mode: single"), "manifest includes agent_mode");
+assert(noGuide.system.includes("role_id: default"), "manifest includes role_id");
 assert(noGuide.system.includes("<!-- nhr-role-card -->"), "role card delimiter present");
 assert(noGuide.system.includes("Default role"), "default role card present");
 assert(noGuide.roleId === DEFAULT_ROLE_ID, "roleId is default");

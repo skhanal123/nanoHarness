@@ -1,15 +1,24 @@
 import type { Tool, Toolset, ToolSource } from "../types.ts";
+import type { AgentMode } from "../orchestrator/roles.ts";
+import { roleSpec } from "../prompt/roles.ts";
 import {
   toolsForProfile,
   withoutBash,
   type ToolProfile,
 } from "./profiles.ts";
 import { assertExtensionTranscriptName } from "./transcript-name.ts";
+import { toolKind } from "./meta.ts";
+import { delegateTaskTool } from "./delegate-task.ts";
+import { submitHandoffResultTool } from "./submit-handoff-result.ts";
 
 export type BuildToolsetOptions = {
   profile: ToolProfile;
   /** Never expose bash (even when profile is `full`). */
   noBash?: boolean;
+  /** When `orchestrator`, adds `delegate_task` if the active role can delegate. Workers get `submit_handoff_result`. */
+  agentMode?: AgentMode;
+  /** Active role card id (controls delegate_task exposure for orchestrator parents). */
+  roleId?: string;
   /**
    * MCP and other adapters. Each entry must declare `source`, `qualifiedName`,
    * and use `name` equal to `qualifiedName` for provider-facing tool calls.
@@ -59,7 +68,24 @@ export function buildToolset(opts: BuildToolsetOptions): Toolset {
     assertExtensionTool(ext);
   }
 
-  const tools: Tool[] = [...builtins.map(registerBuiltin), ...extensions];
+  const agentMode = opts.agentMode ?? "single";
+  const roleId = opts.roleId ?? "default";
+  const orchestrationTools: Tool[] = [];
+  if (agentMode === "orchestrator" && roleSpec(roleId).canDelegate) {
+    orchestrationTools.push({ ...delegateTaskTool, kind: toolKind(delegateTaskTool.name) });
+  }
+  if (agentMode === "worker") {
+    orchestrationTools.push({
+      ...submitHandoffResultTool,
+      kind: toolKind(submitHandoffResultTool.name),
+    });
+  }
+
+  const tools: Tool[] = [
+    ...builtins.map(registerBuiltin),
+    ...orchestrationTools.map(registerBuiltin),
+    ...extensions,
+  ];
   const byQualifiedName = new Map<string, Tool>();
 
   for (const tool of tools) {

@@ -19,6 +19,7 @@ import {
   resolveSkillSlashLine,
 } from "../skills/invoke.ts";
 import { beginUserTurnSkills, endUserTurnSkills } from "../skills/runtime.ts";
+import { patchOrchestratorParentContext } from "../orchestrator/runtime.ts";
 
 export type ReplOptions = {
   provider: Provider;
@@ -114,6 +115,8 @@ export async function runRepl(opts: ReplOptions): Promise<void> {
   const onPolicyPrompt =
     opts.onPolicyPrompt ??
     createReplPolicyPrompt(rl, { useColor: opts.useColor });
+
+  patchOrchestratorParentContext({ onPolicyPrompt });
 
   setAskUserPrompt(createReplAskUserPrompt(rl, { useColor: opts.useColor }));
 

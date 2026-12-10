@@ -24,6 +24,22 @@ export type PolicyRequest = {
 /** Pluggable hook — P1-full can replace this with rules-file evaluation. */
 export type PolicyEvaluator = (request: PolicyRequest) => PolicyDecision;
 
+function evaluateDelegationPolicy(request: PolicyRequest): PolicyDecision | undefined {
+  if (request.toolName === "delegate_task") {
+    if (request.sessionMode === "one-shot") {
+      return {
+        action: "deny",
+        reason: "delegate_task requires interactive REPL orchestrator mode",
+      };
+    }
+    return { action: "allow" };
+  }
+  if (request.toolName === "submit_handoff_result") {
+    return { action: "allow" };
+  }
+  return undefined;
+}
+
 function evaluateAskUserPolicy(request: PolicyRequest): PolicyDecision | undefined {
   if (request.toolName !== "ask_user") return undefined;
   if (request.sessionMode === "one-shot" && !request.trust) {
@@ -36,6 +52,8 @@ function evaluateAskUserPolicy(request: PolicyRequest): PolicyDecision | undefin
 }
 
 export const defaultPolicyEvaluator: PolicyEvaluator = (request) => {
+  const delegation = evaluateDelegationPolicy(request);
+  if (delegation) return delegation;
   const askUser = evaluateAskUserPolicy(request);
   if (askUser) return askUser;
   if (request.kind === "shell") {

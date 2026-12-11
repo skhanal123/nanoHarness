@@ -45,6 +45,10 @@ if (onLinux) {
   if (autoPlan.sandboxed) {
     assert(/wsl\.exe$/i.test(autoPlan.file), "sandboxed win32 plan uses wsl.exe");
     assert(autoPlan.args[0] === "-d" && autoPlan.args[2] === "--", "win32 plan has wsl argv prefix");
+    const bindAt = autoPlan.args.indexOf("--bind");
+    const bindRoot = bindAt >= 0 ? autoPlan.args[bindAt + 1] : "";
+    assert(bindRoot.startsWith("/"), "win32 WSL bwrap bind uses POSIX workspace path");
+    assert(!bindRoot.includes("\\"), "win32 WSL bwrap bind has no Windows separators");
   }
 } else {
   assert(!autoPlan.sandboxed, "non-linux/non-win32 auto should not sandbox");
@@ -58,6 +62,11 @@ const picked = pickWslDevDistro([
   { name: "Ubuntu-24.04", version: 2, default: false },
 ]);
 assert(picked?.name === "Ubuntu-24.04", "pickWslDevDistro prefers dev distro over docker-desktop");
+
+const wslWorkspace = "/mnt/c/Users/alice/nhr-workspace";
+const wslBwrapArgv = buildBwrapArgv("/usr/bin/bwrap", wslWorkspace, ["/bin/bash", "-c", command]);
+assert(wslBwrapArgv.includes(wslWorkspace), "bwrap preserves POSIX workspace for WSL transport");
+assert(!wslBwrapArgv.some((a) => typeof a === "string" && a.includes("\\")), "bwrap WSL argv has no backslashes");
 
 const bwrapArgv = buildBwrapArgv("/usr/bin/bwrap", workspace, ["/bin/bash", "-c", command]);
 assert(bwrapArgv[0] === "/usr/bin/bwrap", "bwrap argv starts with executable");

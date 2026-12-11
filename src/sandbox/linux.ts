@@ -1,11 +1,19 @@
 import { resolve } from "node:path";
 
+/** Absolute path used for sandbox binds; avoid Windows path.resolve on WSL POSIX paths. */
+function sandboxWorkspaceRoot(workspace: string): string {
+  if (workspace.startsWith("/")) {
+    return workspace;
+  }
+  return resolve(workspace); 
+}
+
 /**
  * Build argv for bubblewrap: read-only host filesystem with a read-write bind on the workspace.
  * The child runs with cwd set to the workspace via --chdir.
  */
 export function buildBwrapArgv(executable: string, workspace: string, innerArgv: string[]): string[] {
-  const root = resolve(workspace);
+  const root = sandboxWorkspaceRoot(workspace);
   return [
     executable,
     "--unshare-all",
@@ -33,7 +41,7 @@ export function buildBwrapArgv(executable: string, workspace: string, innerArgv:
  * Grants read/execute on common system locations and read-write only under the workspace.
  */
 export function buildLandlockArgv(executable: string, workspace: string, innerArgv: string[]): string[] {
-  const root = resolve(workspace);
+  const root = sandboxWorkspaceRoot(workspace);
   const systemRead = ["/usr", "/bin", "/sbin", "/lib", "/lib64", "/etc"];
   const flags: string[] = [executable];
   for (const p of systemRead) {

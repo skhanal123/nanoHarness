@@ -175,6 +175,13 @@ claims:
       path: evals/fixtures/regression/list-search/oracle.mjs
     status: deferred
 
+  C36:
+    title: Windows WSL bwrap binds POSIX workspace path (regression)
+    tier: L2
+    verifier:
+      type: oracle
+      path: evals/fixtures/regression/windows-bwrap-workspace-bind/oracle.mjs
+
   C23:
     title: Mock provider read-then-answer through runAgent
     tier: L2

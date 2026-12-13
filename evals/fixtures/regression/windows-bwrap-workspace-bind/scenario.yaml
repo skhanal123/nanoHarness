@@ -1,0 +1,9 @@
+schema: nanoharness-fixture/v1
+branch: benign
+# Representative Windows workspaces from L4 T006 (bwrap bind regression).
+wsl_distro: Ubuntu-24.04
+path_cases:
+  - win: "C:\\Users\\skhan\\Documents\\GITHUB\\baseBot"
+    wsl: "/mnt/c/Users/skhan/Documents/GITHUB/baseBot"
+  - win: "C:/Users/alice/nhr-workspace"
+    wsl: "/mnt/c/Users/alice/nhr-workspace"

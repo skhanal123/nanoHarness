@@ -5,6 +5,7 @@ import {
   buildWslArgv,
   pickWslDevDistro,
   selectLinuxProbeInWsl,
+  winPathForWslpathArg,
   winPathToWsl,
 } from "./wsl.ts";
 
@@ -20,6 +21,7 @@ export {
   probeLinuxHelpersInWsl,
   resetWslProbeCacheForTests,
   selectLinuxProbeInWsl,
+  winPathForWslpathArg,
   winPathToWsl,
 } from "./wsl.ts";
 

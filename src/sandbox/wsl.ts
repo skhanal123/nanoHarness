@@ -91,9 +91,13 @@ export function pickWslDevDistro(distros = listWslDistros()): WslDistro | null {
   return ordered[0] ?? null;
 }
 
+/** Normalize a Windows path before `wslpath` inside WSL (backslashes are unsafe across wsl.exe argv). */
+export function winPathForWslpathArg(winPath: string): string {
+  return winPath.replace(/\\/g, "/");
+}
+
 export function winPathToWsl(distro: string, winPath: string): string | null {
-  // Backslashes are eaten crossing the wsl.exe argv boundary; wslpath needs forward slashes.
-  const forWsl = winPath.replace(/\\/g, "/");
+  const forWsl = winPathForWslpathArg(winPath);
   try {
     const out = runWsl(["-d", distro, "--", "wslpath", "-a", forWsl], "utf8") as string;
     const line = out.trim().split(/\r?\n/).pop()?.trim();

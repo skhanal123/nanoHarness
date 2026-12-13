@@ -94,6 +94,9 @@ suites:
         fixture: evals/fixtures/regression/list-search
         claims: [C22]
         status: deferred
+      - id: regression/windows-bwrap-workspace-bind
+        fixture: evals/fixtures/regression/windows-bwrap-workspace-bind
+        claims: [C36]
 
   nhr-mock@1:
     tier: L2

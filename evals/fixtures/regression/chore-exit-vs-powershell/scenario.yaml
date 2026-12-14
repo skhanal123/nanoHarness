@@ -1,0 +1,16 @@
+branch: bash-chore-exit-parity
+path_cases:
+  - win: "C:\\Users\\dev\\repo"
+    git_bash: "/c/Users/dev/repo"
+  - win: C:/Program Files/nodejs
+    git_bash: "/c/Program Files/nodejs"
+command_cases:
+  - id: exit-zero
+    bash: "node scripts/exit-zero.mjs"
+    powershell: "node scripts/exit-zero.mjs"
+  - id: exit-three
+    bash: "node scripts/exit-three.mjs"
+    powershell: "node scripts/exit-three.mjs"
+  - id: l4-quiet-exit-echo
+    bash: "node scripts/exit-three.mjs >/dev/null 2>&1; echo EXIT:$?"
+    powershell: "node scripts/exit-three.mjs; exit $LASTEXITCODE"

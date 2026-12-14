@@ -182,6 +182,13 @@ claims:
       type: oracle
       path: evals/fixtures/regression/windows-bwrap-workspace-bind/oracle.mjs
 
+  C37:
+    title: Bash tool exit matches PowerShell chore ground truth on Windows (regression)
+    tier: L2
+    verifier:
+      type: oracle
+      path: evals/fixtures/regression/chore-exit-vs-powershell/oracle.mjs
+
   C23:
     title: Mock provider read-then-answer through runAgent
     tier: L2

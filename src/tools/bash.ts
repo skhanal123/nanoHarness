@@ -1,8 +1,9 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { delimiter, join } from "node:path";
-import { envForShellChild } from "../config/redact.ts";
-import { noteSandboxActive, planBashSpawn } from "../sandbox/index.ts";
+import { noteSandboxActive, planBashSpawn, type BashSpawnPlan } from "../sandbox/index.ts";
+import { envForBashChild } from "./bash-env.ts";
+import { finalizeBashCommand, normalizeSpawnExitCode } from "./bash-exit.ts";
 import type { ToolDefinition } from "../types.ts";
 import { truncateTail } from "./truncate.ts";
 import { getWorkspaceRoot } from "./util.ts";
@@ -30,15 +31,42 @@ export function findBash(): string {
   return "bash"; // fall back to whatever bash is on PATH
 }
 
+export function planBashForUserCommand(workspace: string, userCommand: string): {
+  plan: BashSpawnPlan;
+  bash: string;
+  spawnCommand: string;
+} {
+  const bash = findBash();
+  const spawnCommand = finalizeBashCommand(userCommand);
+  const plan = planBashSpawn(workspace, bash, spawnCommand);
+  return { plan, bash, spawnCommand };
+}
+
+/** Same spawn path as the bash tool; for regression oracles (`--sandbox none`). */
+export function spawnBashChoreSync(
+  workspace: string,
+  userCommand: string,
+): { output: string; exitCode: number } {
+  const { plan } = planBashForUserCommand(workspace, userCommand);
+  const result = spawnSync(plan.file, plan.args, {
+    cwd: workspace,
+    env: envForBashChild(),
+    encoding: "utf8",
+    windowsHide: true,
+    maxBuffer: 8 * 1024 * 1024,
+  });
+  const output = `${result.stdout ?? ""}${result.stderr ?? ""}`;
+  return { output, exitCode: normalizeSpawnExitCode(result.status) };
+}
+
 function runBash(command: string, timeoutMs: number): Promise<string> {
   return new Promise((resolve) => {
-    const bash = findBash();
     const workspace = getWorkspaceRoot();
-    const plan = planBashSpawn(workspace, bash, command);
+    const { plan } = planBashForUserCommand(workspace, command);
     noteSandboxActive(plan);
     const child = spawn(plan.file, plan.args, {
       cwd: workspace,
-      env: envForShellChild(),
+      env: envForBashChild(),
       windowsHide: true,
     });
     let out = "";
@@ -56,7 +84,7 @@ function runBash(command: string, timeoutMs: number): Promise<string> {
     });
     child.on("close", (code) => {
       clearTimeout(timer);
-      resolve(`${out}\n[exit code: ${code}]`);
+      resolve(`${out}\n[exit code: ${normalizeSpawnExitCode(code)}]`);
     });
   });
 }

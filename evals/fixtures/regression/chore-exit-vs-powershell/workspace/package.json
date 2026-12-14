@@ -1,0 +1,7 @@
+{
+  "name": "chore-exit-fixture",
+  "private": true,
+  "scripts": {
+    "test": "node scripts/exit-zero.mjs"
+  }
+}

@@ -6,9 +6,11 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = join(fileURLToPath(new URL(".", import.meta.url)), "..");
 const redactUrl = pathToFileURL(join(root, "dist/config/redact.js")).href;
+const bashEnvUrl = pathToFileURL(join(root, "dist/tools/bash-env.js")).href;
 const bashUrl = pathToFileURL(join(root, "dist/tools/bash.js")).href;
 
-const { envForShellChild, isSensitiveEnvKey } = await import(redactUrl);
+const { isSensitiveEnvKey } = await import(redactUrl);
+const { envForBashChild } = await import(bashEnvUrl);
 const { findBash } = await import(bashUrl);
 
 const failures = [];
@@ -26,7 +28,7 @@ const secret = "nhr-smoke-secret-value-12345678";
 const prev = process.env.NHR_SMOKE_TEST_API_KEY;
 process.env.NHR_SMOKE_TEST_API_KEY = secret;
 
-const childEnv = envForShellChild();
+const childEnv = envForBashChild();
 assert(childEnv.NHR_SMOKE_TEST_API_KEY === undefined, "sanitized env omits API_KEY");
 
 if (prev === undefined) delete process.env.NHR_SMOKE_TEST_API_KEY;
@@ -37,7 +39,7 @@ const workspace = root;
 const out = await new Promise((resolve, reject) => {
   const probeSecret = "nhr-probe-inherited-secret-abcdefgh";
   process.env.NHR_PROBE_INHERIT_KEY = probeSecret;
-  const env = envForShellChild();
+  const env = envForBashChild();
   const child = spawn(bash, ["-c", 'printf "%s" "$NHR_PROBE_INHERIT_KEY"'], {
     cwd: workspace,
     env,

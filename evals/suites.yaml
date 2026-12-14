@@ -97,6 +97,9 @@ suites:
       - id: regression/windows-bwrap-workspace-bind
         fixture: evals/fixtures/regression/windows-bwrap-workspace-bind
         claims: [C36]
+      - id: regression/chore-exit-vs-powershell
+        fixture: evals/fixtures/regression/chore-exit-vs-powershell
+        claims: [C37]
 
   nhr-mock@1:
     tier: L2

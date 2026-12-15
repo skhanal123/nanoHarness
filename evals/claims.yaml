@@ -189,6 +189,13 @@ claims:
       type: oracle
       path: evals/fixtures/regression/chore-exit-vs-powershell/oracle.mjs
 
+  C38:
+    title: WSL bwrap sandbox wires host Node and matches PS chore exit on Windows (regression)
+    tier: L2
+    verifier:
+      type: oracle
+      path: evals/fixtures/regression/wsl-bwrap-chore-exit/oracle.mjs
+
   C23:
     title: Mock provider read-then-answer through runAgent
     tier: L2

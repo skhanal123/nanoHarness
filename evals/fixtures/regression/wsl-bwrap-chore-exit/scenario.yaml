@@ -1,0 +1,15 @@
+branch: wsl-bwrap-chore-exit
+wsl_node_dir: "/mnt/c/Program Files/nodejs"
+preamble_markers:
+  - nhr-bin/node
+  - node.exe
+command_cases:
+  - id: exit-zero-sandbox
+    bash: "node scripts/exit-zero.mjs"
+    powershell: "node scripts/exit-zero.mjs"
+  - id: exit-three-sandbox
+    bash: "node scripts/exit-three.mjs"
+    powershell: "node scripts/exit-three.mjs"
+  - id: l4-propagated-echo
+    bash: 'node.exe -e "process.exit(3)"; echo PROPAGATED:$?'
+    powershell: 'node.exe -e "process.exit(3)"; exit $LASTEXITCODE'

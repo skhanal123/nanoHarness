@@ -8,6 +8,7 @@ import {
   winPathForWslpathArg,
   winPathToWsl,
 } from "./wsl.ts";
+import { wrapCommandForWslSandbox } from "./wsl-chore.ts";
 
 export type { SandboxBackend, SandboxMode, SandboxProbe } from "./types.ts";
 export { buildBwrapArgv, buildLandlockArgv } from "./linux.ts";
@@ -24,6 +25,13 @@ export {
   winPathForWslpathArg,
   winPathToWsl,
 } from "./wsl.ts";
+export {
+  buildWslHostToolchainPreamble,
+  hostNodeWinDir,
+  hostPathDirsForWslChore,
+  mapHostDirsToWsl,
+  wrapCommandForWslSandbox,
+} from "./wsl-chore.ts";
 
 let sandboxMode: SandboxMode = "none";
 let warnedNoSandbox = false;
@@ -117,8 +125,16 @@ function planWin32Sandbox(bashExecutable: string, command: string, workspace: st
     return { file: bashExecutable, args: ["-c", command], sandboxed: false };
   }
 
+  const wslCommand = wrapCommandForWslSandbox(distro.name, command);
+  if (!wslCommand) {
+    warnNoSandbox(
+      `nhr: --sandbox auto|wsl but could not map Windows Node into WSL (${distro.name}); running Git Bash without kernel sandbox.`,
+    );
+    return { file: bashExecutable, args: ["-c", command], sandboxed: false };
+  }
+
   const linuxBash = "/bin/bash";
-  const linuxInner = [linuxBash, "-c", command];
+  const linuxInner = [linuxBash, "-c", wslCommand];
   const wrapped =
     probe.backend === "bwrap"
       ? buildBwrapArgv(probe.executable, wslWorkspace, linuxInner)

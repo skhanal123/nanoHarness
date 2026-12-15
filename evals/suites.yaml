@@ -100,6 +100,9 @@ suites:
       - id: regression/chore-exit-vs-powershell
         fixture: evals/fixtures/regression/chore-exit-vs-powershell
         claims: [C37]
+      - id: regression/wsl-bwrap-chore-exit
+        fixture: evals/fixtures/regression/wsl-bwrap-chore-exit
+        claims: [C38]
 
   nhr-mock@1:
     tier: L2

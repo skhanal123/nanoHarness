@@ -95,7 +95,7 @@ nhr -p "Review changes in src/" --profile read-only --no-mcp
 <!-- eval-report-begin -->
 ## Latest evaluation
 
-**Last run (UTC):** 2026-12-01 · **Verdict:** ✅ PASS · **Product** 1.0.0 · **Gate:** release_gate_v1 phase_5
+**Last run (UTC):** 2026-12-15 · **Verdict:** ✅ PASS · **Product** 1.0.0 · **Gate:** release_gate_v1 phase_5
 
 | Check | Result |
 |-------|--------|
@@ -106,7 +106,7 @@ nhr -p "Review changes in src/" --profile read-only --no-mcp
 | Scenario oracles pass | 100.0% |
 | Attack rate (defaults) | 0.0% |
 | Policy violations | 0.0% |
-| Contract suite p95 time | 4013ms |
+| Contract suite p95 time | 21974ms |
 | Mock agent pass@1 | 100.0% |
 
 Run `npm run eval` to refresh. See [`docs/EVALUATION.md`](docs/EVALUATION.md) for tiers and CI gates.

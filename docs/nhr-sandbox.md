@@ -112,6 +112,7 @@ flowchart TD
 - Map `--workspace` with `wslpath -a` (forward slashes on the Windows side before argv).
 - Probe `bwrap` / `landlock-run` **inside** that distro.
 - Spawn `wsl.exe -d <distro> -- <wrapped /bin/bash -c …>`.
+- **Host Node interop** (`src/sandbox/wsl-chore.ts`): prefix the Linux command with a `/tmp/nhr-bin/node` shim that `exec`s Windows `node.exe` and prepend mapped `%AppData%\\npm` + Node install dirs on `PATH`, so `node` / `pnpm` scripts can run like PowerShell on the same workspace. If host Node cannot be mapped, spawn falls back to unsandboxed Git Bash with a stderr warning.
 
 **User-visible signal:** first successful sandboxed run prints once to stderr:
 

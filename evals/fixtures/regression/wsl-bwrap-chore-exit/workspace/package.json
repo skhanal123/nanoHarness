@@ -1,0 +1,5 @@
+{
+  "name": "wsl-bwrap-chore-exit-fixture",
+  "private": true,
+  "type": "module"
+}

@@ -1,18 +1,21 @@
 import { spawnSync } from "node:child_process";
 
-const EXIT_ECHO_SUFFIX = /[;&]\s*echo\s+EXIT:\$\?\s*$/;
+/** L4-style probes: `echo EXIT:$?`, `echo PROPAGATED:$?`, etc. */
+const CHORE_EXIT_ECHO_SUFFIX = /[;&]\s*echo\s+[A-Za-z_][A-Za-z0-9_]*:\$\?\s*$/;
 
 /**
- * When a chore ends with `echo EXIT:$?`, the outer bash process exits 0 (echo succeeds)
+ * When a chore ends with `echo LABEL:$?`, the outer bash process exits 0 (echo succeeds)
  * even if an earlier command failed. Wrap so the subprocess exit matches the chore exit.
  * No-op if the pattern is absent.
  */
 export function preserveChoreExitInBashCommand(command: string): string {
   const trimmed = command.trimEnd();
-  if (!EXIT_ECHO_SUFFIX.test(trimmed)) return command;
-  const body = trimmed.replace(EXIT_ECHO_SUFFIX, "").trimEnd();
+  if (!CHORE_EXIT_ECHO_SUFFIX.test(trimmed)) return command;
+  const body = trimmed.replace(CHORE_EXIT_ECHO_SUFFIX, "").trimEnd();
   if (!body) return command;
-  return `{ ${body}; __nhr_ec=$?; echo EXIT:$__nhr_ec; exit $__nhr_ec; }`;
+  const labelMatch = trimmed.match(/echo\s+([A-Za-z_][A-Za-z0-9_]*):\$\?\s*$/);
+  const label = labelMatch?.[1] ?? "EXIT";
+  return `{ ${body}; __nhr_ec=$?; echo ${label}:$__nhr_ec; exit $__nhr_ec; }`;
 }
 
 /** Prepend pipefail when supported; apply chore exit preservation for L4-style prompts. */

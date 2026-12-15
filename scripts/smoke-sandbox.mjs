@@ -10,6 +10,7 @@ const sandboxUrl = pathToFileURL(join(root, "dist/sandbox/index.js")).href;
 const {
   buildBwrapArgv,
   buildLandlockArgv,
+  buildWslHostToolchainPreamble,
   getSandboxMode,
   parseWslListOutput,
   pickWslDevDistro,
@@ -75,6 +76,10 @@ assert(
   "bwrap argv binds workspace",
 );
 assert(bwrapArgv.includes("--chdir") && bwrapArgv[bwrapArgv.indexOf("--chdir") + 1] === workspace, "bwrap chdir");
+
+const wslNodePreamble = buildWslHostToolchainPreamble(["/mnt/c/Program Files/nodejs"]);
+assert(wslNodePreamble.includes("nhr-bin/node"), "WSL toolchain preamble adds node shim");
+assert(wslNodePreamble.includes("node.exe"), "WSL toolchain preamble targets host node.exe");
 
 const landlockArgv = buildLandlockArgv("/usr/bin/landlock-run", workspace, ["/bin/bash", "-c", command]);
 assert(landlockArgv[0] === "/usr/bin/landlock-run", "landlock argv starts with executable");

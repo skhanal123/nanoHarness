@@ -2,7 +2,7 @@ branch: wsl-bwrap-chore-exit
 wsl_node_dir: "/mnt/c/Program Files/nodejs"
 preamble_markers:
   - nhr-bin/node
-  - node.exe
+  - base64 -d
 command_cases:
   - id: exit-zero-sandbox
     bash: "node scripts/exit-zero.mjs"

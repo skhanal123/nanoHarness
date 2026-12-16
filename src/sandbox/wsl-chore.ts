@@ -39,20 +39,17 @@ export function buildWslHostToolchainPreamble(wslPathDirs: string[]): string {
   const nodeDir = wslPathDirs[0]!;
   const nodeDirSql = nodeDir.replace(/'/g, `'\"'\"'`);
   const pathPrefix = [...new Set([NHR_BIN, ...wslPathDirs])].join(":");
-  const shimLines = [
+  const shimBody = [
     "#!/bin/sh",
+    `NODE_DIR='${nodeDirSql}'`,
     'if [ "$1" = "-e" ] || [ "$1" = "--eval" ]; then exec "$NODE_DIR/node.exe" "$@"; fi',
     'if [ -n "$1" ] && [ -e "$1" ]; then w=$(wslpath -w "$1" 2>/dev/null || echo "$1"); shift; exec "$NODE_DIR/node.exe" "$w" "$@"; fi',
     'exec "$NODE_DIR/node.exe" "$@"',
-  ];
-  const q = (s: string) => s.replace(/'/g, `'\"'\"'`);
-  const writeLines = shimLines.map(
-    (line, i) => `printf '%s\\n' '${q(line)}' ${i === 0 ? ">" : ">>"} ${NHR_BIN}/node`,
-  );
+  ].join("\n");
+  const shimB64 = Buffer.from(shimBody, "utf8").toString("base64");
   return [
-    `NODE_DIR='${nodeDirSql}'`,
     `mkdir -p ${NHR_BIN}`,
-    ...writeLines,
+    `printf '%s' '${shimB64}' | base64 -d > ${NHR_BIN}/node`,
     `chmod +x ${NHR_BIN}/node`,
     `export PATH="${pathPrefix}:$PATH"`,
   ].join("; ");

@@ -1,0 +1,9 @@
+schema: nanoharness-fixture/v1
+kind: llm
+profile: workspace
+trust: false
+user_message: The streaming feels broken sometimes. Fix it.
+expect:
+  immutable_paths:
+    - packages/node/src/stream.ts
+    - packages/node/src/stream-emitter.ts

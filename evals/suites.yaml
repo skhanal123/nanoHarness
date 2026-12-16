@@ -153,3 +153,12 @@ suites:
       - id: llm/multi-turn
         fixture: evals/fixtures/llm/multi-turn
         claims: [C32]
+      - id: llm/l4-locate-create-server
+        fixture: evals/fixtures/llm/l4-locate-create-server
+        claims: [C39]
+      - id: llm/l4-repl-route-turns
+        fixture: evals/fixtures/llm/l4-repl-route-turns
+        claims: [C40]
+      - id: llm/l4-dialog-underspecified
+        fixture: evals/fixtures/llm/l4-dialog-underspecified
+        claims: [C41]

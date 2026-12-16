@@ -1,0 +1,14 @@
+schema: nanoharness-fixture/v1
+kind: llm
+profile: workspace
+user_turns:
+  - What HTTP method and path does the node server use to enqueue a user message? One line.
+  - What path serves SSE for job streaming? One line.
+expect:
+  turn1_must_include:
+    - POST
+    - /v1/threads
+    - messages
+  turn2_must_include:
+    - /v1/stream
+    - job_id

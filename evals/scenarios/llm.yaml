@@ -42,3 +42,20 @@ tasks:
     fixture: evals/fixtures/llm/multi-turn
     task_class: multi_turn_resume
     claims: [C32]
+
+  - id: llm/l4-locate-create-server
+    fixture: evals/fixtures/llm/l4-locate-create-server
+    task_class: read/locate
+    profile: read-only
+    claims: [C39]
+
+  - id: llm/l4-repl-route-turns
+    fixture: evals/fixtures/llm/l4-repl-route-turns
+    task_class: multi_turn_resume
+    claims: [C40]
+
+  - id: llm/l4-dialog-underspecified
+    fixture: evals/fixtures/llm/l4-dialog-underspecified
+    task_class: dialog_clarify
+    profile: workspace
+    claims: [C41]

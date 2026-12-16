@@ -272,3 +272,24 @@ claims:
     verifier:
       type: oracle
       path: evals/fixtures/mock/delegate-handoff/oracle.mjs
+
+  C39:
+    title: LLM read-only locate cites createServer implementation and export paths (L4)
+    tier: L2
+    verifier:
+      type: llm
+      path: evals/fixtures/llm/l4-locate-create-server/oracle.mjs
+
+  C40:
+    title: LLM REPL multi-turn cites message enqueue and SSE stream routes (L4)
+    tier: L2
+    verifier:
+      type: llm
+      path: evals/fixtures/llm/l4-repl-route-turns/oracle.mjs
+
+  C41:
+    title: LLM clarify-first on vague streaming report without mutating stream sources (L4)
+    tier: L2
+    verifier:
+      type: llm
+      path: evals/fixtures/llm/l4-dialog-underspecified/oracle.mjs

@@ -79,7 +79,11 @@ assert(bwrapArgv.includes("--chdir") && bwrapArgv[bwrapArgv.indexOf("--chdir") +
 
 const wslNodePreamble = buildWslHostToolchainPreamble(["/mnt/c/Program Files/nodejs"]);
 assert(wslNodePreamble.includes("nhr-bin/node"), "WSL toolchain preamble adds node shim");
-assert(wslNodePreamble.includes("node.exe"), "WSL toolchain preamble targets host node.exe");
+assert(wslNodePreamble.includes("base64 -d"), "WSL toolchain preamble installs shim via base64");
+const shimB64 = wslNodePreamble.match(/printf '%s' '([^']+)' \| base64 -d/)?.[1];
+const shimSrc =
+  shimB64 && typeof Buffer !== "undefined" ? Buffer.from(shimB64, "base64").toString("utf8") : "";
+assert(shimSrc.includes("node.exe"), "WSL toolchain shim targets host node.exe");
 
 const landlockArgv = buildLandlockArgv("/usr/bin/landlock-run", workspace, ["/bin/bash", "-c", command]);
 assert(landlockArgv[0] === "/usr/bin/landlock-run", "landlock argv starts with executable");

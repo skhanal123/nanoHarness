@@ -1,0 +1,10 @@
+schema: nanoharness-fixture/v1
+kind: llm
+profile: read-only
+user_message: >
+  Where is `createServer` implemented in this repo, and which file exports it for
+  package consumers? Reply with both repo-relative paths (one per line).
+expect:
+  paths:
+    - packages/node/src/server/create-server.ts
+    - packages/node/src/index.ts

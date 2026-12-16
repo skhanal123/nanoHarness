@@ -20,7 +20,7 @@ C36 covers POSIX workspace binds only; C37 covers Git Bash with `--sandbox none`
 
 ## added because
 
-L4 LC4-08 / GitHub issue #6.
+GitHub issue #6.
 
 ## oracle
 

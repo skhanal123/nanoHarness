@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** L2 oracle — C38 WSL bwrap host Node + chore exit (L4 LC4-08 / issue #6) */
+/** L2 oracle — C38 WSL bwrap host Node + chore exit (issue #6) */
 import {
   assert,
   finishOracle,

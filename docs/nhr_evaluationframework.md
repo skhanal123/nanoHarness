@@ -27,7 +27,7 @@ flowchart TB
     L3[L3 snapshot]
   end
   subgraph local["Local product signal"]
-    L4[L4 task bank<br/>TASK / RUN / rollup]
+    L4[L4 bank + runners<br/>eval:l4 · eval:l4:review]
   end
   L2 --> L2LLM
   L4 -. promote stable findings .-> L2
@@ -62,11 +62,14 @@ flowchart LR
     card[terminal eval card]
   end
   subgraph l4["L4 local bank"]
-    charter[CHARTER.md]
-    profile[primary-profile.md]
-    tasks[tasks/Txxx-*/]
-    rollup[rollup.yaml]
-    cap[capability-table.md]
+    readme[README.md]
+    campaign[campaign.yaml]
+    bank[bank.md]
+    taskdirs[tasks/Txxx-*/]
+  end
+  subgraph l4run["L4 runners (tracked)"]
+    runl4[run-l4.mjs]
+    reviewl4[analyze-l4-llm.mjs]
   end
   claims --> suites
   suites --> contract & assurance & mock & llm
@@ -75,8 +78,13 @@ flowchart LR
   contract & assurance & mock & llm --> report
   metrics --> report
   report --> results & junit & card
-  profile --> tasks
-  tasks --> rollup --> cap
+  readme --> bank
+  campaign --> runl4 & reviewl4
+  bank --> taskdirs
+  taskdirs --> runl4
+  runl4 --> runbundle["runs/id: manifest + cli.*"]
+  reviewl4 --> runbundle
+  reviewl4 --> resultsmd[tasks/.../results.md]
 ```
 
 | Edge | Meaning |
@@ -84,7 +92,8 @@ flowchart LR
 | `claims` ↔ `suites` | Every suite member maps to one or more `Cxx` verifiers |
 | `suites` → runners | Entrypoints in `scripts/eval/` execute membership lists |
 | `fixtures` → `oracle.mjs` | Observable end state—not model prose |
-| L4 → L2 | Stable L4 finding → `evals/fixtures/regression/<id>/` + claim + PR |
+| L4 → L2 | Stable L4 finding (`review.json` `promotion_candidate`) → `evals/fixtures/regression/<id>/` + claim + PR |
+| `campaign.yaml` → runners | Frozen profile presets, workspace pin file, agent + **external** review model |
 
 ---
 
@@ -117,37 +126,28 @@ flowchart LR
 
 **Kinds:** `trust/`, `mcp/`, `mock/`, `llm/`, `regression/`
 
-### L4 task folder (`evals/l4-local/tasks/Txxx-<slug>/`)
+### L4 (`evals/l4-local/` — gitignored bank · tracked runners)
 
-| File | Role |
-|------|------|
-| `TASK.md` | Screening ✓, class/band, prompt, success observable, results table |
-| `RUN.md` | Fingerprint: nhr version, model, flags, duration, transcript path, outcome |
-| `workspace-pin.txt` | Disposable eval repo commit SHA |
-| `rubric.md` | When “acceptable” is judgmental |
-| `CONTEXT.md` | Hidden human knowledge only when needed |
-| `transcripts/` | Sensitive run logs |
-| `human-baseline.md` | Optional timed human attempts |
+| Root | Purpose |
+|------|---------|
+| [`campaign.yaml`](l4-local/campaign.yaml) | Profiles, workspace env (`NHR_L4_WORKSPACE`), run + **review** models |
+| [`bank.md`](l4-local/bank.md) | Task index, run-profile notes, campaign summary |
+| [`workspace-pin.txt`](l4-local/workspace-pin.txt) | Eval repo checkout SHA before `eval:l4` |
+| [`tasks/Txxx-*/`](l4-local/tasks/_template/) | One real-work task (layout below) |
+| [`archives/`](l4-local/archives/) | Retired campaigns · [`README.md`](l4-local/README.md) = ops |
 
-### L4 bank root
+**Task folder** — `task.md` (prompt + observable) · `task.yaml` (**required** for `eval:l4`) · optional `expect.yaml` (reviewer hints, not L2 oracle) · `results.md` · optional `transcripts/` (manual REPL).
 
-| File | Role |
-|------|------|
-| [`l4-local/CHARTER.md`](l4-local/CHARTER.md) | Ethics, env limits, scoring norms |
-| [`l4-local/primary-profile.md`](l4-local/primary-profile.md) | Frozen model + CLI fingerprint |
-| [`l4-local/rollup.yaml`](l4-local/rollup.yaml) | Append-only run rows |
-| [`l4-local/capability-table.md`](l4-local/capability-table.md) | Excels / struggles aggregate |
-| [`l4-local/EXECUTION-PLAN.md`](l4-local/EXECUTION-PLAN.md) | Phase checklist |
+**`runs/<id>/`** (`nanoharness-l4-run/v1`) — `manifest.json`, `cli.*` (full tool output), git before/after + diff, `tool-outputs/`, `review.json` (`nanoharness-l4-review/v1`).
 
-### Scoring vocabulary (L4)
+**Runners** — `npm run eval:l4 -- --task T001` → pin + CLI one-shot; `npm run eval:l4:review` → **external** provider judge (not `nhr` agent) → `review.json` + `results.md` (`campaign.yaml` `review:` or `NHR_L4_REVIEW_*`). Implementation: `scripts/eval/l4-*.mjs`.
 
-| Field | Values |
-|-------|--------|
-| `success` | Task observable met (0/1) |
-| `acceptable` | Good enough for product learning (0/1) |
-| `failure_code` | `POLICY`, `UX`, `ENV`, `TEST`, `UNDER_SPEC`, … |
-| `interventions` | Human `y`, hints, aborts |
-| `mode` | `repl` \| `one-shot` |
+**Scoring**
+
+| Where | Notable fields |
+|-------|----------------|
+| `results.md` row | **S**, **A**, **Code** (`POLICY` … `UNDER_SPEC`), **Intv**, **Mode** (`repl` \| `one-shot`) |
+| `review.json` | `success` / `acceptable` / `failure_code`, `campaign_signal`, `finding`, `attribution`, `promotion_candidate`, `citations` |
 
 ---
 
@@ -170,22 +170,26 @@ npm run eval  →  report.mjs  →  evals/results/<run>.json  (schema v1)
 
 ```mermaid
 flowchart TD
-  run[Execute task] --> runmd[RUN.md row]
-  run --> trans[transcripts/]
-  runmd --> taskmd[TASK.md results table]
-  runmd --> rollup[rollup.yaml append]
-  rollup --> cap[capability-table.md]
-  rollup --> hvm[harness-vs-model.md]
-  rollup --> backlog[backlog.md → GitHub issues]
+  camp[campaign.yaml + bank.md] --> folder[tasks/Txxx/]
+  folder --> defs[task.md + task.yaml + expect.yaml]
+  defs --> runl4[eval:l4]
+  runl4 --> bundle[runs/id manifest + cli.*]
+  bundle --> rev[eval:l4:review]
+  rev --> reviewjson[review.json]
+  rev --> resultsmd[results.md]
+  manual[Manual REPL] --> trans[transcripts/]
+  manual --> resultsmd
+  reviewjson --> promote[L2 promotion PRs]
 ```
 
 | Artifact | Update policy |
 |----------|----------------|
-| `rollup.yaml` | **Append** rows; never delete history |
-| `TASK.md` | Latest summary; links to all `RUN.md` |
-| `EXECUTION-PLAN.md` | Master checklist phases 0–4 |
-| Guided / dual review | `guided-sessions/`, `reviews/*.yaml` |
-| Quarterly | `reports/L4-YYYY-Qn.md` |
+| `campaign.yaml` | Bump `profile_frozen` / `profile_id` with intentional profile changes |
+| `bank.md` | Register each new `tasks/Txxx-*` folder; human run-profile table |
+| `task.yaml` | Preset + flags for automated runs |
+| `results.md` | Review appends row + Outcome/Finding unless `--no-update-results` |
+| `runs/<id>/` | Append-only per execution; cite run id in notes |
+| `archives/<slug>/` | Move closed campaign; keep `tasks/_template` at root |
 
 ---
 
@@ -202,28 +206,37 @@ npm run eval:llm      # Optional; API key; report-only
 
 Read: [`docs/EVALUATION.md`](../docs/EVALUATION.md) · plan detail: [`evaluation.md`](evaluation.md).
 
-### L4 single task (operator)
+### L4 automated one-shot (primary trial path)
+
+```bash
+# Disposable repo path (or set campaign.yaml workspace.path)
+export NHR_L4_WORKSPACE=/path/to/baseBot   # PowerShell: $env:NHR_L4_WORKSPACE = "..."
+
+npm run eval:l4 -- --task T001              # optional: --dry-run, --allow-dirty
+npm run eval:l4:review -- --task T001       # API key; updates tasks/.../results.md
+```
 
 ```mermaid
 sequenceDiagram
-  participant P as primary-profile.md
-  participant W as baseBot @ workspace-pin
-  participant N as nhr
-  participant T as TASK.md
-  P->>W: cd workspace, reset to pin if needed
-  P->>N: REPL or one-shot per task
-  T->>N: paste prompt / success observable
-  N->>T: transcript + observable check
-  Note over T: Write RUN.md, append rollup.yaml
+  participant C as campaign.yaml
+  participant W as workspace @ pin
+  participant R as run-l4.mjs
+  participant N as dist/cli.js
+  participant J as external reviewer
+  C->>R: profile_preset + task prompt
+  R->>W: git checkout pin
+  R->>N: one-shot -p prompt
+  N->>R: cli.* + exit_code
+  R->>R: runs/id manifest + git snapshot
+  J->>J: conversation + read_tool_output
+  J->>J: review.json → results.md
 ```
 
-1. Read [`l4-local/CHARTER.md`](l4-local/CHARTER.md) + [`primary-profile.md`](l4-local/primary-profile.md).
-2. Open `tasks/Txxx-*/TASK.md`; honor screening + intended profile.
-3. Run with recorded fingerprint (REPL needs **TTY**).
-4. Score: success, acceptable, `failure_code`, interventions (PowerShell ground truth for ENV chores on Windows).
-5. Export transcript → `transcripts/`; fill `RUN.md`; append `rollup.yaml`; refresh `capability-table.md`.
+Requires **`npm run build`**, **`task.yaml`** (`mode: one-shot`, `runner: cli`). Pin dirty workspace only with `--allow-dirty`.
 
-**REPL suite:** `repl-suite/README.md` (multi-task sessions). **Program rhythm:** [`EXECUTION-PLAN.md`](l4-local/EXECUTION-PLAN.md) steps 1–14.
+### L4 manual (REPL / ad hoc one-shot)
+
+Follow [`l4-local/README.md`](l4-local/README.md): **`bank.md` Run profile** → run **`nhr`** in workspace → record **`results.md`** (+ optional **`transcripts/`**). REPL needs a **TTY**. Terminal tool output may truncate (~20 lines); do not score chores from truncated logs alone.
 
 ---
 
@@ -252,17 +265,16 @@ L4 stable failure  →  evals/fixtures/regression/<id>/
 ### Add L4 task
 
 ```text
-Screen (TASK.md §7.1) → folder Txxx-<class>-<slug>
-→ workspace-pin.txt + TASK.md + RUN.md template
-→ primary profile run only (unless matrix)
-→ append rollup.yaml
+Copy tasks/_template/ → tasks/Txxx-<slug>/
+→ task.md + task.yaml (+ optional expect.yaml)
+→ row in bank.md
+→ npm run eval:l4 -- --task Txxx && npm run eval:l4:review -- Txxx
+→ or manual run per bank.md → results.md
 ```
 
 ### Change primary profile
 
-- Bump date + fields in `primary-profile.md`.
-- Set `rollup.yaml` `primary_profile` id for new rows.
-- Do **not** rewrite old rollup rows.
+- Bump **`profile_frozen`** + **`profile_id`** in `campaign.yaml` and **`bank.md`** Run profile table; adjust `profiles` presets if CLI flags change.
 
 ### Extend tiers
 
@@ -271,7 +283,7 @@ Screen (TASK.md §7.1) → folder Txxx-<class>-<slug>
 | New blocking metric | `metrics.yaml` + aggregator tags in smokes |
 | New suite | `suites.yaml` + runner + `report.mjs` |
 | L3 snapshot | `l4-local/l3-snapshot.md` (report-only) |
-| Optional tooling | Fingerprint script, rollup diff (nanoHarness PR) |
+| L4 runner behavior | `scripts/eval/run-l4.mjs`, `analyze-l4-llm.mjs`, `l4-*.mjs` |
 
 ---
 
@@ -281,6 +293,9 @@ Screen (TASK.md §7.1) → folder Txxx-<class>-<slug>
 |------------|--------|
 | Ship-safe gate | `npm run eval`, `metrics.yaml` phases |
 | Falsify claim `Cxx` | `claims.yaml` → fixture path |
-| Learn real friction | `evals/l4-local/`, `rollup.yaml` |
-| Run checklist | `l4-local/EXECUTION-PLAN.md` |
+| Run L4 one-shot + review | `npm run eval:l4`, `npm run eval:l4:review` |
+| L4 ops / ethics | [`l4-local/README.md`](l4-local/README.md) |
+| Learn real friction | `tasks/Txxx/runs/*/review.json`, `results.md` |
+| New L4 task | `task.yaml` + `task.md` + `bank.md` row |
+| Machine profile | `l4-local/campaign.yaml` |
 | Public adopter doc | `docs/EVALUATION.md` |

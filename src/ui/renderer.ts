@@ -10,12 +10,22 @@ function finalAssistantText(message: AssistantMessage): string {
     .join("");
 }
 
-const MAX_RESULT_LINES = 20;
+const DEFAULT_MAX_TOOL_RESULT_LINES = 20;
+
+/** UI cap on tool-result lines printed to the terminal (L4 sets NHR_MAX_TOOL_RESULT_LINES=0 for full capture). */
+function maxToolResultLines(): number {
+  const raw = process.env.NHR_MAX_TOOL_RESULT_LINES;
+  if (raw === undefined || raw === "") return DEFAULT_MAX_TOOL_RESULT_LINES;
+  if (raw === "0" || raw.toLowerCase() === "all") return Number.POSITIVE_INFINITY;
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? n : DEFAULT_MAX_TOOL_RESULT_LINES;
+}
 
 function printDimResult(theme: Theme, text: string): void {
   const redacted = redactForLogs(text);
   const lines = redacted.split("\n");
-  const shown = lines.slice(0, MAX_RESULT_LINES);
+  const cap = maxToolResultLines();
+  const shown = Number.isFinite(cap) ? lines.slice(0, cap) : lines;
   if (shown.length === 0) {
     console.log(theme.labeledLine("result", ""));
     return;
@@ -24,10 +34,8 @@ function printDimResult(theme: Theme, text: string): void {
   for (const line of shown.slice(1)) {
     console.log(theme.dim(`  ${line}`));
   }
-  if (lines.length > MAX_RESULT_LINES) {
-    console.log(
-      theme.dim(`  … ${lines.length - MAX_RESULT_LINES} more line(s)`),
-    );
+  if (Number.isFinite(cap) && lines.length > cap) {
+    console.log(theme.dim(`  … ${lines.length - cap} more line(s)`));
   }
 }
 

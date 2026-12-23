@@ -60,6 +60,12 @@ flowchart TB
         t["Built-ins · MCP · skills invoke"]
       end
     end
+    subgraph s6_orch["Agent Orchestration (Optional)"]
+      direction LR
+      o1["--mode orchestrator · REPL"]
+      o2["delegate_task → nested worker"]
+      o3["Handoff packets · role ceilings"]
+    end
     subgraph s5_infra["Cross-cutting"]
       direction LR
       i1["Config & env"]
